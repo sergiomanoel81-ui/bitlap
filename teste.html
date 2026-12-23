@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Teste de notebook</title>
+<style>
+:root{--bg:#f4f6f8;--card:#fff;--txt:#17212b;--sub:#5a6875;--lin:#d5dce3;--pri:#0b5cad;--ok:#1b7f3b;--al:#9a6200;--fa:#c02626}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--txt);font:15px/1.45 "Segoe UI",system-ui,sans-serif}
+header{background:var(--card);border-bottom:1px solid var(--lin);padding:14px 20px 0;position:sticky;top:0;z-index:2}
+h1{font-size:19px;margin:0}h2{font-size:18px;margin:0 0 6px}h3{font-size:15px;margin:18px 0 6px}
+.sub{color:var(--sub);margin:0 0 12px}
+nav{display:flex;flex-wrap:wrap;gap:2px;margin-top:10px}
+nav button{border:0;background:none;padding:9px 12px;border-bottom:3px solid transparent;border-radius:0;color:var(--sub)}
+nav button.on{border-color:var(--pri);color:var(--pri);font-weight:600}
+main{max-width:1080px;margin:0 auto;padding:20px}
+section{display:none;background:var(--card);border:1px solid var(--lin);border-radius:8px;padding:20px}
+section.on{display:block}
+button{font:inherit;padding:8px 14px;border:1px solid var(--lin);border-radius:6px;background:#fff;color:var(--txt);cursor:pointer}
+button:hover{border-color:var(--pri)}button:focus-visible{outline:2px solid var(--pri);outline-offset:2px}
+button.p{background:var(--pri);border-color:var(--pri);color:#fff}
+.lin{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0}
+table{width:100%;border-collapse:collapse}td{padding:7px 8px;border-top:1px solid var(--lin);vertical-align:top;overflow-wrap:anywhere}
+td:first-child{width:28%}td:last-child{width:110px;text-align:right}
+.st{font-weight:600;white-space:nowrap}.ok{color:var(--ok)}.alerta{color:var(--al)}.falha{color:var(--fa)}.info,.nao{color:var(--sub)}
+small{color:var(--sub);display:block}
+.ver{margin-top:20px;padding-top:14px;border-top:1px solid var(--lin)}
+.ver button.sel-ok{background:var(--ok);color:#fff}.ver button.sel-falha{background:var(--fa);color:#fff}
+#kb{background:#dfe4e9;padding:10px;border-radius:8px;user-select:none}
+.fila{display:flex;gap:5px;margin-bottom:5px}
+.k{flex:1 1 0;min-width:0;height:44px;border-radius:5px;background:#fff;border:1px solid #aeb8c2;display:flex;align-items:center;justify-content:center;font-size:13px;overflow:hidden;cursor:pointer}
+.k.foi{background:#bfe8cb;border-color:var(--ok)}.k.na{background:#cdd3d9;color:#5a6875;text-decoration:line-through}
+.k.ruim{background:#f7c5c5;border-color:var(--fa)}.k.ag{background:var(--pri);color:#fff}
+#area{width:100%;height:300px;border:1px solid var(--lin);border-radius:6px;display:grid;grid-template-columns:repeat(16,1fr);touch-action:none}
+#area i{border:1px solid #edf0f3}#area i.foi{background:#bfe8cb}
+#cheia{position:fixed;inset:0;display:none;z-index:9;cursor:none}
+video{width:100%;max-width:560px;background:#111;border-radius:6px;display:block}
+meter{width:300px;height:20px}
+@media print{header nav,button{display:none!important}section{display:none!important}#t-rel{display:block!important;border:0}header{position:static}}
+</style>
+</head>
+<body>
+<header><h1 id="tit">Teste de notebook</h1><div class="sub" id="subt" style="margin:0"></div><nav id="nav"></nav></header>
+<main>
+<section id="t-hw"><h2>Hardware</h2><p class="sub">Coletado automaticamente. Comece pelo que estiver em vermelho.</p><div id="hw"></div></section>
+
+<section id="t-tec"><h2>Teclado</h2>
+<p class="sub">Aperte todas as teclas. Verde: funcionou. Vermelho: repetiu sozinha. Se uma tecla não existir neste modelo ou não puder ser detectada (como Fn), clique nela para ignorar.</p>
+<div class="lin"><button class="p" id="kbfull">Tela cheia (captura Windows, Alt+Tab, Esc)</button><button id="kbzera">Recomeçar</button><b id="kbn"></b></div>
+<div id="kb"></div>
+<p id="kbx" class="sub"></p>
+<p class="sub">Para sair da tela cheia, segure Esc. Se F1 a F12 mudarem volume ou brilho, aperte junto com Fn. Não aperte o botão liga/desliga. Teste a luz do teclado à parte.</p>
+</section>
+
+<section id="t-tela"><h2>Tela</h2>
+<p class="sub">Limpe a tela antes. Clique ou aperte espaço para trocar de cor, Esc para sair. Procure pontos fixos, manchas, listras e luz vazando nas bordas.</p>
+<button class="p" id="telago">Iniciar teste de cores</button>
+<h3>Também confira</h3><p>Abra e feche a tampa devagar: a imagem não pode piscar e a dobradiça não pode estalar nem ficar frouxa. Teste o brilho do mínimo ao máximo.</p></section>
+
+<section id="t-pad"><h2>Touchpad</h2><p class="sub">Pinte todos os quadrados passando o dedo, depois faça cada gesto dentro da área.</p>
+<div id="area"></div><p id="gestos"></p></section>
+
+<section id="t-som"><h2>Som e microfone</h2><p class="sub">Volume em 70%. O som não pode chiar, e cada lado precisa tocar sozinho. Repita com um fone para testar o conector.</p>
+<div class="lin"><button data-pan="-1">Alto-falante esquerdo</button><button data-pan="1">Alto-falante direito</button><button id="varre">Grave ao agudo</button></div>
+<h3>Microfone</h3><div class="lin"><button class="p" id="mic">Gravar 5 segundos e ouvir</button><meter id="nivel" min="0" max="1" value="0"></meter></div><p id="micm" class="sub"></p><audio id="aud" controls hidden></audio></section>
+
+<section id="t-cam"><h2>Câmera</h2><p class="sub">Se a imagem ficar preta, verifique a trava física da câmera. Nada é gravado nem enviado.</p>
+<div class="lin"><button class="p" id="cam">Ligar câmera</button><button id="camoff">Desligar</button></div><video id="vid" autoplay playsinline muted></video><p id="camm" class="sub"></p></section>
+
+<section id="t-bat"><h2>Carregador</h2><p class="sub">Conecte e desconecte o carregador. O estado abaixo deve mudar em alguns segundos. Teste mexendo de leve no cabo.</p><p id="bat" style="font-size:20px"></p></section>
+
+<section id="t-man"><h2>Checklist manual</h2><p class="sub">Itens que nenhum programa consegue verificar sozinho.</p><div id="man"></div></section>
+
+<section id="t-rel"><h2>Resultado</h2><div id="rel"></div><div class="lin"><button class="p" onclick="print()">Salvar em PDF ou imprimir</button></div></section>
+</main><div id="cheia"></div>
+<script>
+const D=/*DADOS*/null;
+const $=s=>document.querySelector(s),el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+const ROT={ok:'OK',alerta:'Atenção',falha:'Problema',info:'Info',nao:'Não testado'};
+const chave='teste-notebook-'+(D?D.serial+D.data:'avulso');
+let S={};try{S=JSON.parse(localStorage.getItem(chave))||{}}catch(e){}
+const salva=()=>{try{localStorage.setItem(chave,JSON.stringify(S))}catch(e){}};
+$('#tit').textContent=D&&D.modelo||'Teste de notebook';
+$('#subt').textContent=D?`Série ${D.serial} · ${D.data}`:'Só testes interativos. Para ler o hardware, abra INICIAR.bat.';
+
+// Abas
+const ABAS=[['hw','Hardware'],['tec','Teclado'],['tela','Tela'],['pad','Touchpad'],['som','Som'],['cam','Câmera'],['bat','Carregador'],['man','Checklist'],['rel','Resultado']];
+const INTER=ABAS.slice(1,7);let aba='';
+function abre(id){aba=id;ABAS.forEach(([i])=>$('#t-'+i).classList.toggle('on',i===id));[...$('#nav').children].forEach(b=>b.classList.toggle('on',b.dataset.i===id));if(id!=='cam')desligaCam();if(id==='rel')relatorio();scrollTo(0,0)}
+ABAS.forEach(([i,n])=>{const b=el('button','',n);b.dataset.i=i;b.onclick=()=>{b.blur();abre(i)};$('#nav').append(b)});
+
+function linha(nome,valor,st,dica){const tr=el('tr'),a=el('td','',nome),b=el('td','',valor),c=el('td');if(dica)b.append(el('small','',dica));c.append(el('span','st '+st,ROT[st]));tr.append(a,b,c);return tr}
+function tabelaHw(alvo){if(!D){alvo.append(el('p','sub','Hardware não coletado.'));return}
+ if(!D.admin)alvo.append(el('p','alerta','Rodou sem administrador: alguns dados podem faltar.'));
+ [...new Set(D.itens.map(i=>i.grupo))].forEach(g=>{alvo.append(el('h3','',g));const t=el('table');D.itens.filter(i=>i.grupo===g).forEach(i=>t.append(linha(i.nome,i.valor,i.status,i.dica)));alvo.append(t)})}
+tabelaHw($('#hw'));
+
+// Funcionou / tem problema
+function botoes(id){const d=el('div','lin');const pinta=()=>[...d.querySelectorAll('button')].forEach(b=>b.className=S[id]===b.dataset.v?'sel-'+b.dataset.v:'');
+ [['ok','Funcionou'],['falha','Tem problema']].forEach(([v,t])=>{const b=el('button','',t);b.dataset.v=v;b.onclick=()=>{S[id]=S[id]===v?undefined:v;salva();pinta()};d.append(b)});pinta();return d}
+INTER.forEach(([i])=>{const v=el('div','ver');v.append(el('b','','Resultado deste teste'),botoes(i));$('#t-'+i).append(v)});
+
+const MAN=['Carcaça sem trincas, amassados, parafusos faltando ou marcas de abertura','Tampa inferior e touchpad planos (estufados indicam bateria inchada)','Todas as portas USB-A testadas com um pendrive','USB-C: dados e carregamento','HDMI ligado a uma TV ou monitor','Porta de rede (RJ-45), se você for usar','Wi-Fi navegando pelo hotspot do celular','Bluetooth pareando com o celular','Leitor de digital, se houver','Fecha a tampa, suspende e volta normalmente','Reinicia e liga só na bateria','BIOS (F10 ao ligar) abre sem pedir senha','Número de série igual na etiqueta, na BIOS e na nota fiscal','Carregador original HP incluído','Vendedor removeu a conta dele e o Windows restaurado não pede login de empresa'];
+MAN.forEach((m,i)=>{const d=el('div','ver');d.style.marginTop='0';d.append(el('div','',m),botoes('m'+i));$('#man').append(d)});
+
+// Teclado ABNT2
+const L=[
+ [['Escape','Esc'],...Array.from({length:12},(_,i)=>['F'+(i+1),'F'+(i+1)]),['PrintScreen','PrtSc'],['Insert','Ins'],['Delete','Del']],
+ [['Backquote',"' \""],...'1234567890'.split('').map(n=>['Digit'+n,n]),['Minus','-'],['Equal','='],['Backspace','Backspace',2],['Home','Home']],
+ [['Tab','Tab',1.5],...'QWERTYUIOP'.split('').map(n=>['Key'+n,n]),['BracketLeft','´ `'],['BracketRight','[ {'],['Enter','Enter',1.5],['PageUp','PgUp']],
+ [['CapsLock','Caps',1.8],...'ASDFGHJKL'.split('').map(n=>['Key'+n,n]),['Semicolon','Ç'],['Quote','~ ^'],['Backslash','] }'],['PageDown','PgDn',2.2]],
+ [['ShiftLeft','Shift',1.3],['IntlBackslash','\\ |'],...'ZXCVBNM'.split('').map(n=>['Key'+n,n]),['Comma',','],['Period','.'],['Slash','; :'],['IntlRo','/ ?'],['ShiftRight','Shift',1.7],['End','End']],
+ [['ControlLeft','Ctrl',1.2],['Fn','Fn'],['MetaLeft','Win'],['AltLeft','Alt'],['Space','Espaço',5],['AltRight','AltGr'],['ControlRight','Ctrl'],['ArrowLeft','←'],['ArrowUp','↑'],['ArrowDown','↓'],['ArrowRight','→']]];
+const K={},extras=new Set();let solta={},ctrlT=0;
+L.forEach(f=>{const r=el('div','fila');f.forEach(([c,t,w])=>{const k=el('div','k',t);k.style.flexGrow=w||1;k.title=c;k.onclick=()=>{if(!k.classList.contains('foi')){k.classList.toggle('na');conta()}};K[c]=k;r.append(k)});$('#kb').append(r)});
+function conta(){const t=Object.values(K),na=t.filter(k=>k.classList.contains('na')).length,f=t.filter(k=>k.classList.contains('foi')).length,ru=Object.entries(K).filter(([,k])=>k.classList.contains('ruim')).map(([c])=>c),falta=Object.entries(K).filter(([,k])=>!k.classList.contains('foi')&&!k.classList.contains('na')).map(([c,k])=>k.textContent);
+ $('#kbn').textContent=`${f} de ${t.length-na} teclas`+(falta.length?'':' · completo');
+ S.kb={f,t:t.length-na,na,ru,falta};salva()}
+function marca(c){const k=K[c];if(!k){extras.add(c);$('#kbx').textContent='Outras teclas detectadas: '+[...extras].join(', ');return}
+ k.classList.remove('na');k.classList.add('foi','ag');if(solta[c]&&performance.now()-solta[c]<35)k.classList.add('ruim');conta()}
+addEventListener('keydown',e=>{if(aba!=='tec'||$('#cheia').style.display==='block')return;e.preventDefault();if(e.repeat)return;const c=e.code||e.key;
+ // AltGr no ABNT2 envia um Ctrl esquerdo falso logo antes
+ if(c==='ControlLeft'){ctrlT=setTimeout(()=>marca(c),40);return}
+ if(c==='AltRight')clearTimeout(ctrlT);
+ marca(c)},true);
+addEventListener('keyup',e=>{if(aba!=='tec')return;e.preventDefault();const c=e.code||e.key;if(c==='PrintScreen')marca(c);if(K[c]){K[c].classList.remove('ag');if(c==='ControlLeft')setTimeout(()=>K[c].classList.remove('ag'),60);solta[c]=performance.now()}},true);
+addEventListener('blur',()=>Object.values(K).forEach(k=>k.classList.remove('ag')));
+$('#kbfull').onclick=async e=>{e.target.blur();try{await document.documentElement.requestFullscreen();if(navigator.keyboard&&navigator.keyboard.lock)await navigator.keyboard.lock()}catch(x){$('#kbx').textContent='Tela cheia indisponível neste navegador. Use o Edge ou o Chrome.'}};
+$('#kbzera').onclick=e=>{e.target.blur();Object.values(K).forEach(k=>k.classList.remove('foi','ruim','na','ag'));extras.clear();solta={};$('#kbx').textContent='';conta()};
+const kbAntes=S.kb;conta();if(kbAntes&&kbAntes.f){S.kb=kbAntes;salva();$('#kbn').textContent+=` (antes de recarregar: ${kbAntes.f} de ${kbAntes.t})`}
+
+// Tela
+const CORES=['#f00','#0f0','#00f','#fff','#000','#808080','linear-gradient(90deg,#000,#fff)'];let ci=0;const F=$('#cheia');
+const cor=()=>F.style.background=CORES[ci];
+$('#telago').onclick=async e=>{e.target.blur();ci=0;cor();F.style.display='block';try{await document.documentElement.requestFullscreen()}catch(x){}};
+const fim=()=>{F.style.display='none';if(document.fullscreenElement)document.exitFullscreen()};
+const prox=()=>{if(++ci>=CORES.length)fim();else cor()};
+F.onclick=prox;addEventListener('keydown',e=>{if(F.style.display!=='block')return;e.preventDefault();e.key==='Escape'?fim():prox()});
+document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement){F.style.display='none';if(navigator.keyboard&&navigator.keyboard.unlock)navigator.keyboard.unlock()}});
+
+// Touchpad
+const A=$('#area'),G={'Clique esquerdo':0,'Clique direito':0,'Duplo clique':0,'Rolar com dois dedos':0,'Pinça (zoom)':0,'Arrastar':0};
+for(let i=0;i<128;i++)A.append(el('i'));
+const gest=()=>{const p=$('#gestos');p.textContent='';p.append(`${A.querySelectorAll('.foi').length} de 128 quadrados. `);Object.entries(G).forEach(([n,v])=>{p.append(el('span','st '+(v?'ok':'nao'),(v?'✓ ':'○ ')+n),'   ')})};
+const g=n=>{G[n]=1;gest()};gest();
+A.onpointermove=e=>{const t=document.elementFromPoint(e.clientX,e.clientY);if(t&&t.parentNode===A&&!t.classList.contains('foi')){t.classList.add('foi');gest()}if(e.buttons===1&&Math.abs(e.movementX)+Math.abs(e.movementY)>2)g('Arrastar')};
+A.onclick=()=>g('Clique esquerdo');A.ondblclick=()=>g('Duplo clique');A.oncontextmenu=e=>{e.preventDefault();g('Clique direito')};
+A.addEventListener('wheel',e=>{e.preventDefault();g(e.ctrlKey?'Pinça (zoom)':'Rolar com dois dedos')},{passive:false});
+
+// Som
+let ac;const ctx=()=>{ac=ac||new AudioContext();ac.resume();return ac};
+function tom(pan,f1,f2,dur){const c=ctx(),o=c.createOscillator(),v=c.createGain(),p=c.createStereoPanner(),t=c.currentTime;p.pan.value=pan;o.frequency.setValueAtTime(f1,t);o.frequency.exponentialRampToValueAtTime(f2,t+dur);v.gain.setValueAtTime(0,t);v.gain.linearRampToValueAtTime(.35,t+.05);v.gain.setValueAtTime(.35,t+dur-.05);v.gain.linearRampToValueAtTime(0,t+dur);o.connect(v).connect(p).connect(c.destination);o.start();o.stop(t+dur)}
+document.querySelectorAll('[data-pan]').forEach(b=>b.onclick=()=>tom(+b.dataset.pan,440,660,1.5));
+$('#varre').onclick=()=>tom(0,100,12000,6);
+const erroMidia=e=>e.name==='NotAllowedError'?'Permissão negada. Libere no cadeado ao lado do endereço e em Configurações > Privacidade do Windows.':e.name==='NotFoundError'?'Nenhum dispositivo encontrado.':'Falhou: '+e.message;
+$('#mic').onclick=async e=>{const b=e.target,m=$('#micm');b.disabled=true;let s;try{s=await navigator.mediaDevices.getUserMedia({audio:true});const c=ctx(),an=c.createAnalyser(),buf=new Float32Array(an.fftSize),r=new MediaRecorder(s),ps=[];c.createMediaStreamSource(s).connect(an);let pico=0,on=true;
+ (function med(){if(!on){$('#nivel').value=0;return}an.getFloatTimeDomainData(buf);const x=Math.max(...buf.map(Math.abs));pico=Math.max(pico,x);$('#nivel').value=x;requestAnimationFrame(med)})();
+ r.ondataavailable=x=>ps.push(x.data);const parou=new Promise(k=>r.onstop=k);r.start();m.textContent='Gravando em '+s.getAudioTracks()[0].label+'. Fale agora.';await new Promise(k=>setTimeout(k,5000));r.stop();await parou;on=false;
+ const a=$('#aud');a.src=URL.createObjectURL(new Blob(ps,{type:r.mimeType}));a.hidden=false;a.play().catch(()=>{});m.textContent=pico<.01?'Quase nenhum som captado. Verifique se o microfone está mudo.':'Som captado. Ouça a gravação.'}catch(x){m.textContent=erroMidia(x)}finally{if(s)s.getTracks().forEach(t=>t.stop());b.disabled=false}};
+
+// Câmera
+let cs;function desligaCam(){if(cs)cs.getTracks().forEach(t=>t.stop());cs=null;$('#vid').srcObject=null}
+$('#camoff').onclick=desligaCam;
+$('#cam').onclick=async()=>{desligaCam();try{const s=await navigator.mediaDevices.getUserMedia({video:{width:{ideal:1920}}});if(aba!=='cam'){s.getTracks().forEach(t=>t.stop());return}cs=s;$('#vid').srcObject=s;const t=s.getVideoTracks()[0],q=t.getSettings();$('#camm').textContent=`${t.label}, ${q.width}x${q.height}`}catch(x){$('#camm').textContent=erroMidia(x)}};
+
+// Bateria
+if(navigator.getBattery)navigator.getBattery().then(b=>{const m=()=>$('#bat').textContent=`${b.charging?'Carregador conectado':'Usando a bateria'} · ${Math.round(b.level*100)}%`;m();b.onchargingchange=b.onlevelchange=m});else $('#bat').textContent='Veja o ícone da bateria na barra de tarefas.';
+
+function relatorio(){const r=$('#rel');r.textContent='';const st=v=>v||'nao',hw=D?D.itens:[],man=[...INTER.map(([i])=>S[i]),...MAN.map((_,i)=>S['m'+i])];
+ const fa=hw.filter(i=>i.status==='falha').length+man.filter(v=>v==='falha').length,al=hw.filter(i=>i.status==='alerta').length,nt=man.filter(v=>!v).length+(D?0:1);
+ r.append(el('p','st '+(fa?'falha':al||nt?'alerta':'ok'),`${fa} problema(s), ${al} ponto(s) de atenção, ${nt} item(ns) não testado(s)`));
+ r.append(el('h3','','Testes interativos'));let t=el('table');INTER.forEach(([i,n])=>{let v='';if(i==='tec'&&S.kb){v=`${S.kb.f} de ${S.kb.t} teclas`;if(S.kb.na)v+=`, ${S.kb.na} ignorada(s)`;if(S.kb.ru.length)v+=`; repetindo sozinhas: ${S.kb.ru.join(', ')}`;if(S.kb.f&&S.kb.falta.length)v+=`; faltam: ${S.kb.falta.join('  ')}`}t.append(linha(n,v,st(S[i])))});r.append(t);
+ r.append(el('h3','','Checklist'));t=el('table');MAN.forEach((m,i)=>t.append(linha(m,'',st(S['m'+i]))));r.append(t);tabelaHw(r)}
+abre(D?'hw':'tec');
+</script>
+</body></html>
