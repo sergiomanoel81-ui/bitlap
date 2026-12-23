@@ -1,20 +1,21 @@
 ﻿# Diagnóstico de notebook usado. Só lê informações: não instala nada, não altera configurações e não envia dados.
 param(
     [int]$SegundosEstresse = 60,
-    [string]$CpuAnunciada = 'i5-1235U',
-    [int]$RamAnunciadaGB = 8,
-    [int]$SsdAnunciadoGB = 256,
-    [string]$ModeloAnunciado = 'ProBook 440.*G9',
     [string]$PastaSaida = (Join-Path $PSScriptRoot 'resultados'),
+    [switch]$Interface,   # usado pelo TesteNotebook.exe: devolve cada item como JSON
     [switch]$NaoAbrir
 )
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
+if ($Interface) { [Console]::OutputEncoding = New-Object Text.UTF8Encoding $false; (Get-Process -Id $PID).PriorityClass = 'BelowNormal' }
+function Write-Fase($n, $t) { if ($Interface) { [Console]::Out.WriteLine("##$t") } else { Write-Host "`n[$n/6] $t" -ForegroundColor Cyan } }
 $itens = New-Object System.Collections.ArrayList
 $admin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
 
 function Add-Item2($grupo, $nome, $valor, $status = 'info', $dica = '') {
-    [void]$itens.Add([ordered]@{ grupo = $grupo; nome = $nome; valor = "$valor"; status = $status; dica = $dica })
+    $item = [ordered]@{ grupo = $grupo; nome = $nome; valor = "$valor"; status = $status; dica = "$dica" }
+    [void]$itens.Add($item)
+    if ($Interface) { [Console]::Out.WriteLine('@@' + ($item | ConvertTo-Json -Compress)); return }
     $cor = @{ ok = 'Green'; alerta = 'Yellow'; falha = 'Red'; info = 'Gray' }[$status]
     Write-Host ("  [{0,-6}] {1}: {2}" -f $status.ToUpper(), $nome, $valor) -ForegroundColor $cor
 }
@@ -30,39 +31,36 @@ function Invoke-Teste($grupo, $nome, [scriptblock]$bloco) {
 Write-Host "`n=== TESTE DE NOTEBOOK ===" -ForegroundColor Cyan
 if (-not $admin) { Write-Host 'Sem administrador: alguns testes (saúde do SSD, senha da BIOS) ficarão incompletos.' -ForegroundColor Yellow }
 
-Write-Host "`n[1/6] Identificação" -ForegroundColor Cyan
+Write-Fase 1 "Identificação"
 $serial = 'desconhecido'; $modelo = ''
 Invoke-Teste 'Identificação' 'Modelo' {
     $cs = Get-CimInstance Win32_ComputerSystem
     $bios = Get-CimInstance Win32_BIOS
     $script:serial = "$($bios.SerialNumber)".Trim()
     $script:modelo = "$($cs.Manufacturer) $($cs.Model)"
-    $ok = $cs.Model -match $ModeloAnunciado
-    Add-Item2 'Identificação' 'Modelo' $modelo $(if ($ok) { 'ok' } else { 'falha' }) $(if (-not $ok) { 'Diferente do modelo anunciado.' })
+    Add-Item2 'Identificação' 'Modelo' $modelo
     Add-Item2 'Identificação' 'Número de série' $serial 'info' 'Compare com a etiqueta embaixo do notebook e com a nota fiscal. Consulte a garantia no site de suporte da HP.'
     Add-Item2 'Identificação' 'BIOS' "$($bios.SMBIOSBIOSVersion) ($($bios.ReleaseDate.ToString('dd/MM/yyyy')))"
 }
 Invoke-Teste 'Identificação' 'Processador' {
     $cpu = Get-CimInstance Win32_Processor | Select-Object -First 1
     $script:clockBase = $cpu.MaxClockSpeed
-    $ok = $cpu.Name -match [regex]::Escape($CpuAnunciada)
-    Add-Item2 'Identificação' 'Processador' "$($cpu.Name.Trim()) - $($cpu.NumberOfCores) núcleos / $($cpu.NumberOfLogicalProcessors) threads" $(if ($ok) { 'ok' } else { 'falha' }) $(if (-not $ok) { "O anúncio diz $CpuAnunciada." })
+    Add-Item2 'Identificação' 'Processador' "$($cpu.Name.Trim()) - $($cpu.NumberOfCores) núcleos / $($cpu.NumberOfLogicalProcessors) threads"
 }
 Invoke-Teste 'Identificação' 'Memória RAM' {
     $pentes = @(Get-CimInstance Win32_PhysicalMemory)
     $gb = [math]::Round(($pentes | Measure-Object Capacity -Sum).Sum / 1GB)
     $det = ($pentes | ForEach-Object { "$([math]::Round($_.Capacity/1GB)) GB $("$($_.Manufacturer)".Trim()) $($_.ConfiguredClockSpeed) MT/s" }) -join ' + '
     $slots = (Get-CimInstance Win32_PhysicalMemoryArray | Measure-Object MemoryDevices -Sum).Sum
-    Add-Item2 'Identificação' 'Memória RAM' "$gb GB ($det)" $(if ($gb -ge $RamAnunciadaGB) { 'ok' } else { 'falha' }) "$($pentes.Count) de $slots slot(s) em uso, segundo a BIOS."
+    Add-Item2 'Identificação' 'Memória RAM' "$gb GB ($det)" 'info' "$($pentes.Count) de $slots slot(s) em uso, segundo a BIOS."
 }
 Invoke-Teste 'Identificação' 'Vídeo' {
     Add-Item2 'Identificação' 'Vídeo' ((Get-CimInstance Win32_VideoController | ForEach-Object { "$($_.Name) $($_.CurrentHorizontalResolution)x$($_.CurrentVerticalResolution)" }) -join '; ')
 }
 
-Write-Host "`n[2/6] SSD e bateria" -ForegroundColor Cyan
+Write-Fase 2 "SSD e bateria"
 Invoke-Teste 'SSD' 'Disco' {
     $discos = @(Get-PhysicalDisk | Where-Object { $_.BusType -ne 'USB' })
-    $total = ($discos | Measure-Object Size -Sum).Sum / 1e9
     foreach ($d in $discos) {
         $sSaude = if ($d.HealthStatus -eq 'Healthy') { 'ok' } else { 'falha' }
         Add-Item2 'SSD' "Disco $($d.FriendlyName)" "$([math]::Round($d.Size/1e9)) GB, $($d.MediaType), $($d.BusType), saúde: $($d.HealthStatus)" $sSaude
@@ -76,7 +74,6 @@ Invoke-Teste 'SSD' 'Disco' {
             if ($e -gt 0) { Add-Item2 'SSD' 'Erros não corrigidos' $e 'falha' }
         } catch { Add-Item2 'SSD' 'Desgaste e horas de uso' 'Não foi possível ler' 'info' 'Requer administrador.' }
     }
-    if ($total -lt $SsdAnunciadoGB * 0.9) { Add-Item2 'SSD' 'Capacidade' "$([math]::Round($total)) GB" 'falha' "O anúncio diz $SsdAnunciadoGB GB." }
 }
 if ($admin) {
     Invoke-Teste 'SSD' 'Velocidade' {
@@ -105,7 +102,7 @@ Invoke-Teste 'Bateria' 'Bateria' {
     }
 }
 
-Write-Host "`n[3/6] Bloqueios e procedência" -ForegroundColor Cyan
+Write-Fase 3 "Bloqueios e procedência"
 Invoke-Teste 'Procedência' 'Vínculo com empresa' {
     $ds = (& dsregcmd.exe /status | Out-String)
     $v = @()
@@ -139,7 +136,7 @@ Invoke-Teste 'Procedência' 'Ativação do Windows' {
     Add-Item2 'Procedência' 'Windows instalado em' $so.InstallDate.ToString('dd/MM/yyyy')
 }
 
-Write-Host "`n[4/6] Dispositivos e histórico de falhas" -ForegroundColor Cyan
+Write-Fase 4 "Dispositivos e histórico de falhas"
 Invoke-Teste 'Sistema' 'Dispositivos' {
     # 22 = desativado, 45 = desconectado: não indicam defeito
     $ruins = @(Get-CimInstance Win32_PnPEntity | Where-Object { $_.ConfigManagerErrorCode -notin 0, 22, 45 -and $null -ne $_.ConfigManagerErrorCode })
@@ -191,7 +188,7 @@ public static class Estresse {
 }
 '@
 
-Write-Host "`n[5/6] Memória RAM (até 1 minuto)" -ForegroundColor Cyan
+Write-Fase 5 "Memória RAM (até 1 minuto)"
 Invoke-Teste 'Estresse' 'Teste de RAM' {
     $livre = (Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory / 1KB
     $r = [Estresse]::Ram([long][math]::Min($livre * 0.6, 8192))
@@ -199,7 +196,7 @@ Invoke-Teste 'Estresse' 'Teste de RAM' {
     Add-Item2 'Estresse' 'Teste de RAM' "$($r[0]) MB testados, $($r[1]) erro(s)" $(if ($r[1] -gt 0) { 'falha' } elseif ($r[0] -eq 0) { 'alerta' } else { 'ok' }) 'Teste rápido, só da memória livre. Para um teste completo use o Diagnóstico de Memória do Windows (mdsched).'
 }
 
-Write-Host "`n[6/6] Estresse do processador ($SegundosEstresse s). Ouça a ventoinha e sinta o calor." -ForegroundColor Cyan
+Write-Fase 6 "Estresse do processador ($SegundosEstresse s). Ouça a ventoinha e sinta o calor."
 Invoke-Teste 'Estresse' 'Estresse do processador' {
     $perf = @(); $temps = @(); $erros = 0
     [Estresse]::Iniciar()
@@ -225,6 +222,8 @@ Invoke-Teste 'Estresse' 'Estresse do processador' {
         Add-Item2 'Estresse' 'Temperatura máxima (sensor ACPI)' "$t °C" $(if ($t -ge 98) { 'alerta' } else { 'info' }) 'Este sensor nem sempre reflete o processador; use apenas como indício.'
     }
 }
+
+if ($Interface) { return }
 
 $dados = [ordered]@{ data = (Get-Date).ToString('dd/MM/yyyy HH:mm'); modelo = $modelo; serial = $serial; admin = $admin; itens = $itens }
 $json = ($dados | ConvertTo-Json -Depth 5).Replace('</', '<\/')

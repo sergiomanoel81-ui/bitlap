@@ -1,7 +1,10 @@
-# Gera dist\TesteNotebook.exe com o compilador C# que vem no Windows.
+﻿# Gera dist\TesteNotebook.exe e .zip com o compilador C# que vem no Windows.
+param([switch]$Autoteste)
 $ErrorActionPreference = 'Stop'
 $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
 [void](New-Item -ItemType Directory -Force "$PSScriptRoot\dist")
-& $csc /nologo /target:exe /optimize /codepage:65001 "/out:$PSScriptRoot\dist\TesteNotebook.exe" "/resource:$PSScriptRoot\coleta.ps1,coleta.ps1" "/resource:$PSScriptRoot\teste.html,teste.html" "$PSScriptRoot\lancador.cs"
+$saida = if ($Autoteste) { "$PSScriptRoot\dist\Autoteste.exe" } else { "$PSScriptRoot\dist\TesteNotebook.exe" }
+$extra = if ($Autoteste) { '/define:AUTOTESTE', "$PSScriptRoot\autoteste.cs" } else { @() }
+& $csc /nologo /target:winexe /optimize /codepage:65001 /r:System.Management.dll /r:System.Web.Extensions.dll "/out:$saida" "/resource:$PSScriptRoot\coleta.ps1,coleta.ps1" "$PSScriptRoot\app.cs" "$PSScriptRoot\midia.cs" $extra
 if ($LASTEXITCODE) { throw 'Falha ao compilar.' }
-Compress-Archive "$PSScriptRoot\dist\TesteNotebook.exe" "$PSScriptRoot\dist\TesteNotebook.zip" -Force
+if (-not $Autoteste) { Compress-Archive $saida "$PSScriptRoot\dist\TesteNotebook.zip" -Force }
