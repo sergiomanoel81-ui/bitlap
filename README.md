@@ -26,8 +26,7 @@ Programas portáteis para avaliar um computador usado com Windows antes de compr
 - **Placa de vídeo:** mostra qual está instalada de verdade. Se disser ser RTX 5060, confere chip, núcleos e memória para pegar falsificação.
 - **Teste pesado (5 ou 15 minutos):** confere a memória de vídeo e a RAM, depois força a placa sozinha e a placa junto com o processador, para exigir da fonte. Acompanha temperatura, consumo e velocidade e compara a imagem pixel a pixel para achar artefatos.
 - **Se o PC desligar no meio,** abra o programa de novo: ele diz em que etapa, temperatura e consumo parou.
-- **Monitor:** testa os Hz máximos por 10 segundos, mede o valor real e procura pontos mortos.
-- **Som, USB, rede e hardware.**
+- **USB, rede e hardware da placa-mãe:** processador, memória, SSD e histórico de falhas.
 
 A temperatura do processador não aparece, porque o Windows não a informa sem instalar um driver. O teste para sozinho se a placa de vídeo chegar a 95 °C. Temperatura e consumo funcionam em placas NVIDIA e AMD.
 

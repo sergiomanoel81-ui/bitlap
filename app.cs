@@ -24,7 +24,7 @@ using System.Windows.Forms;
 [assembly: AssemblyTitle("BitLap")]
 #endif
 [assembly: AssemblyProduct("BitLap")]
-[assembly: AssemblyVersion("2.3.1.0")]
+[assembly: AssemblyVersion("2.4.0.0")]
 
 enum Estado { Pendente, Ok, Atencao, Problema }
 
@@ -238,7 +238,7 @@ class PagSom : Pagina {
     readonly Button som = Ui.Botao("1. Testar alto-falantes", true), voz = Ui.Botao("2. Gravar minha voz", true), denovo = Ui.Botao("Ouvir de novo", false), ouvi = Ui.Botao("Ouvi os dois lados", false);
     short[] gravacao; readonly ComboBox ent = Lista(), sai = Lista();
     static ComboBox Lista() { return new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = Ui.S(300), Font = Ui.F(10.5f, false), Margin = new Padding(0, 0, Ui.S(20), 0) }; }
-    public PagSom() : base("Som e microfone", Programa.Desktop ? "Ligue um fone com microfone na frente do gabinete. Depois repita na saída de trás." : "Deixe o volume em 70%. Primeiro o som de cada lado, depois a sua voz.") {
+    public PagSom() : base("Som e microfone", "Deixe o volume em 70%. Primeiro o som de cada lado, depois a sua voz.") {
         FlowLayoutPanel c = Ui.Coluna(), b = Ui.Barra(); b.Controls.AddRange(new Control[] { som, voz, denovo, ouvi }); ouvi.Visible = false; denovo.Enabled = false;
         FlowLayoutPanel disp = Ui.Barra(); disp.Controls.AddRange(new Control[] { Ui.Rotulo("Saída:", 10.5f, false, Ui.Sub), sai, Ui.Rotulo("Microfone:", 10.5f, false, Ui.Sub), ent }); c.Controls.AddRange(new Control[] { disp, b, aviso, nivel, esq, dir, mic, Ui.Rotulo("\nO som não pode chiar. Para testar o conector, repita com um fone ligado.\nSe a barra não mexer enquanto você fala, escolha outro microfone na lista. Se nenhum responder, está mudo, bloqueado ou com defeito.", 10.5f, false, Ui.Sub) }); Controls.Add(c);
         som.Click += delegate { Roda(TestarSom); }; voz.Click += delegate { Roda(TestarVoz); }; denovo.Click += delegate { Roda(delegate { Diz("Tocando a sua gravação..."); Audio.Tocar(gravacao, gravacao, Audio.Taxa); }); };
@@ -393,7 +393,7 @@ class PagResultado : Pagina {
         c.Controls.Add(Ui.Rotulo("O arquivo fica ao lado do programa e abre no navegador, onde Ctrl+P salva em PDF. Contém o número de série.", 10, false, Ui.Sub));
         c.Controls.Add(Ui.Rotulo("\nEnviar para o comprador", 14, true, Ui.Texto)); FlowLayoutPanel l = Ui.Barra(); TextBox t = new TextBox { Text = codigo, Width = Ui.S(180), MaxLength = 40, Font = Ui.F(12, false), Margin = new Padding(0, Ui.S(4), Ui.S(12), 0) }; t.TextChanged += delegate { codigo = t.Text; };
         Button g = Ui.Botao("Gerar arquivo criptografado", true); g.Click += delegate { Exportar(); }; Label r = Ui.Rotulo("Código que o comprador passou:", 11, false, Ui.Texto); r.Margin = new Padding(0, Ui.S(8), Ui.S(8), 0); l.Controls.AddRange(new Control[] { r, t, g }); c.Controls.Add(l);
-        c.Controls.Add(Ui.Rotulo("Só o comprador consegue abrir, e qualquer alteração no arquivo é acusada. Nada é enviado sozinho: mande o arquivo .bitlap por WhatsApp (como documento) ou e-mail.\nVai dentro: os resultados acima, as leituras dos testes e os números de série das peças e do monitor. Não vão arquivos, senhas, contas nem o nome do computador.", 10, false, Ui.Sub)); c.ResumeLayout();
+        c.Controls.Add(Ui.Rotulo("Só o comprador consegue abrir, e qualquer alteração no arquivo é acusada. Nada é enviado sozinho: mande o arquivo .bitlap por WhatsApp (como documento) ou e-mail.\nVai dentro: os resultados acima, as leituras dos testes e os números de série das peças. Não vão arquivos, senhas, contas nem o nome do computador.", 10, false, Ui.Sub)); c.ResumeLayout();
     }
     public string Exportar() {
         string[] falta = j.Testes.Where(p => p.Situacao == Estado.Pendente || !Pronto(p)).Select(p => p.Nome).ToArray();
@@ -440,7 +440,7 @@ class Janela : Form {
         Text = Programa.Desktop ? "BitLap PC" : "BitLap"; Font = Ui.F(10, false); BackColor = Color.White; StartPosition = FormStartPosition.CenterScreen; ClientSize = new Size(Ui.S(1120), Ui.S(640)); MinimumSize = new Size(Ui.S(860), Ui.S(540)); WindowState = FormWindowState.Maximized;
         Paginas.AddRange(
 #if DESKTOP
-            new Pagina[] { new PagPlaca(), Pesado, new PagMonitor(), new PagSom(), new PagPortas(), Hardware, new PagResultado(this) }
+            new Pagina[] { new PagPlaca(), Pesado, new PagPortas(), Hardware, new PagResultado(this) }
 #else
             new Pagina[] { Teclado, new PagTela(), new PagTouch(), new PagSom(), new PagCamera(), new PagPortas(), Hardware, new PagChecklist(), new PagResultado(this) }
 #endif

@@ -30,7 +30,7 @@ static class Laudo {
     static Dictionary<string, object> Pecas() {
         Dictionary<string, object> d = new Dictionary<string, object>();
         d["placa-mãe"] = Wmi(@"root\cimv2", "Win32_BaseBoard", "Manufacturer", "Product", "SerialNumber"); d["identificador do PC"] = Wmi(@"root\cimv2", "Win32_ComputerSystemProduct", "UUID"); d["processador"] = Wmi(@"root\cimv2", "Win32_Processor", "Name", "ProcessorId");
-        d["memória"] = Wmi(@"root\cimv2", "Win32_PhysicalMemory", "Manufacturer", "PartNumber", "SerialNumber"); d["discos"] = Wmi(@"root\cimv2", "Win32_DiskDrive", "Model", "SerialNumber"); d["monitores"] = Wmi(@"root\wmi", "WmiMonitorID", "UserFriendlyName", "SerialNumberID"); d["vídeo"] = Wmi(@"root\cimv2", "Win32_VideoController", "Name", "PNPDeviceID");
+        d["memória"] = Wmi(@"root\cimv2", "Win32_PhysicalMemory", "Manufacturer", "PartNumber", "SerialNumber"); d["discos"] = Wmi(@"root\cimv2", "Win32_DiskDrive", "Model", "SerialNumber"); d["vídeo"] = Wmi(@"root\cimv2", "Win32_VideoController", "Name", "PNPDeviceID");
 #if DESKTOP
         d["identificador da placa NVIDIA"] = new List<string> { Sensores.Uuid };
 #endif

@@ -11,7 +11,7 @@ static class Autoteste {
     static Leitura L(double t, double w, double c, double f, ulong lim) { return new Leitura { Temp = t, Watts = w, Clock = c, Fan = f, Uso = 99, Limites = lim }; }
     static void Julga(StreamWriter log, string nome, Estado espera, List<Leitura> l, string falha, long erros, int cpu) { Estado e; string t; PagPesado.Julga(l, falha, erros, 9, cpu, out e, out t); log.WriteLine((e == espera ? "ok   " : "ERRO ") + nome + ": " + e + " | " + t); }
     public static void Ligar(Janela j) {
-        string modo = Environment.GetEnvironmentVariable("BITLAP_AUTO") ?? ""; // "mata" derruba o programa no meio; "estraga" injeta erros; "hz" testa a taxa do monitor
+        string modo = Environment.GetEnvironmentVariable("BITLAP_AUTO") ?? ""; // "mata" derruba o programa no meio; "estraga" injeta erros
         string dir = j.PastaSaida; StreamWriter log = new StreamWriter(Path.Combine(dir, "autoteste_pc" + modo + ".log")) { AutoFlush = true };
         Application.ThreadException += delegate(object s, ThreadExceptionEventArgs e) { log.WriteLine("ERRO " + e.Exception); };
         Action<string> foto = delegate(string n) { Rectangle r = j.RectangleToScreen(j.ClientRectangle); using (Bitmap b = new Bitmap(r.Width, r.Height)) { using (Graphics g = Graphics.FromImage(b)) g.CopyFromScreen(r.Location, Point.Empty, r.Size); b.Save(Path.Combine(dir, "pc-" + n + ".png")); } };
@@ -19,13 +19,13 @@ static class Autoteste {
         t.Tick += delegate {
             seg++;
             if (modo != "") {
-                if (passo == 0) { passo = 1; log.WriteLine("ao abrir: " + j.Pesado.Situacao + " | " + j.Pesado.Detalhe); j.Abrir(j.Pesado); if (modo == "hz") { j.Abrir(j.Paginas[2]); log.WriteLine("antes: " + j.Atual.Detalhe); ((PagMonitor)j.Atual).TestaHz(); } else { foto("0-interrompido"); Carga3D.Estraga = TesteVram.Estraga = modo == "estraga"; j.Pesado.Iniciar(new[] { 4, 4, 12, 6 }); } }
+                if (passo == 0) { passo = 1; log.WriteLine("ao abrir: " + j.Pesado.Situacao + " | " + j.Pesado.Detalhe); j.Abrir(j.Pesado); { foto("0-interrompido"); Carga3D.Estraga = TesteVram.Estraga = modo == "estraga"; j.Pesado.Iniciar(new[] { 4, 4, 12, 6 }); } }
                 else if (modo == "mata" && seg >= 16) System.Diagnostics.Process.GetCurrentProcess().Kill();
-                else if (modo == "hz" ? seg >= 14 : !j.Pesado.Rodando) { t.Stop(); log.WriteLine("fim: " + j.Atual.Situacao + " | " + j.Atual.Detalhe); log.Dispose(); j.Close(); }
+                else if (!j.Pesado.Rodando) { t.Stop(); log.WriteLine("fim: " + j.Atual.Situacao + " | " + j.Atual.Detalhe); log.Dispose(); j.Close(); }
                 return;
             }
             if (passo == 0 && seg >= 4) {
-                foto("1-placa"); log.WriteLine("medido " + Math.Round(PagMonitor.Mede()) + " Hz");
+                foto("1-placa");
                 Func<double, double, double, double, ulong, List<Leitura>> n = delegate(double a, double b, double c, double d, ulong m) { return Enumerable.Range(0, 60).Select(i => L(a, b, c, d, m)).ToList(); };
                 Julga(log, "saudável", Estado.Ok, n(68, 144, 2700, 55, 4), "", 0, 0); Julga(log, "artefato", Estado.Problema, n(68, 144, 2700, 55, 0), "", 12, 0); Julga(log, "freio por calor", Estado.Problema, n(82, 144, 2700, 90, 0x40), "", 0, 0); Julga(log, "ventoinha parada", Estado.Problema, n(80, 144, 2700, 0, 0), "", 0, 0);
                 Julga(log, "quente", Estado.Atencao, n(86, 144, 2700, 90, 0), "", 0, 0); Julga(log, "erro de cálculo", Estado.Problema, n(68, 144, 2700, 55, 0), "", 0, 3); Julga(log, "driver caiu", Estado.Problema, n(68, 144, 2700, 55, 0), "driver", 0, 0);
