@@ -1,4 +1,4 @@
-// Teste de notebook usado: janela única, validação automática. Compila com o csc do Windows (C# 5).
+// Teste de computador usado: janela única, validação automática. Compila com o csc do Windows (C# 5).
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -18,9 +18,13 @@ using System.Threading;
 using System.Web.Script.Serialization;
 using System.Windows.Forms;
 
+#if DESKTOP
+[assembly: AssemblyTitle("BitLap PC")]
+#else
 [assembly: AssemblyTitle("BitLap")]
+#endif
 [assembly: AssemblyProduct("BitLap")]
-[assembly: AssemblyVersion("2.1.0.0")]
+[assembly: AssemblyVersion("2.2.0.0")]
 
 enum Estado { Pendente, Ok, Atencao, Problema }
 
@@ -36,6 +40,7 @@ static class Ui {
     public static Button Botao(string t, bool principal) {
         Button b = new Button { Text = t, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, FlatStyle = FlatStyle.Flat, Font = F(10.5f, false), Padding = new Padding(S(10), S(4), S(10), S(4)), Margin = new Padding(0, 0, S(8), S(8)), Cursor = Cursors.Hand };
         b.BackColor = principal ? Azul : Color.White; b.ForeColor = principal ? Color.White : Texto; b.FlatAppearance.BorderColor = principal ? Azul : Linha;
+        if (principal) b.EnabledChanged += delegate { b.BackColor = b.Enabled ? Azul : Fundo; b.FlatAppearance.BorderColor = b.Enabled ? Azul : Linha; };
         return b;
     }
     public static Label Rotulo(string t, float pt, bool negrito, Color c) {
@@ -58,6 +63,7 @@ abstract class Pagina : Panel {
     public void Avisa() { if (Mudou != null) Mudou(); }
     public virtual void Entrar() { }
     public virtual void Sair() { }
+    public virtual void Fechar() { }
     // Volta para a thread da janela; ignora se ela já foi fechada.
     protected void NaTela(Action a) { try { if (IsHandleCreated && !IsDisposed) BeginInvoke(a); } catch (InvalidOperationException) { } }
 }
@@ -164,7 +170,7 @@ class PagTela : Pagina {
         c.Controls.Add(Ui.Rotulo("Clique ou aperte espaço para trocar de cor. Esc sai.\nPassou por todas as cores: fica verde. Se viu algo errado, use o botão \"Marcar defeito\" abaixo.\n\nAproveite e mexa a tampa devagar: a imagem não pode piscar. Teste o brilho do mínimo ao máximo.", 11, false, Ui.Texto));
         Controls.Add(c);
     }
-    class Cores : Form {
+    public class Cores : Form {
         int i; public bool Completo;
         readonly Color[] cores = { Color.Red, Color.Lime, Color.Blue, Color.White, Color.Black, Color.Gray, Color.Empty };
         public Cores() {
@@ -232,7 +238,7 @@ class PagSom : Pagina {
     readonly Button som = Ui.Botao("1. Testar alto-falantes", true), voz = Ui.Botao("2. Gravar minha voz", true), denovo = Ui.Botao("Ouvir de novo", false), ouvi = Ui.Botao("Ouvi os dois lados", false);
     short[] gravacao; readonly ComboBox ent = Lista(), sai = Lista();
     static ComboBox Lista() { return new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = Ui.S(300), Font = Ui.F(10.5f, false), Margin = new Padding(0, 0, Ui.S(20), 0) }; }
-    public PagSom() : base("Som e microfone", "Deixe o volume em 70%. Primeiro o som de cada lado, depois a sua voz.") {
+    public PagSom() : base("Som e microfone", Programa.Desktop ? "Ligue um fone com microfone na frente do gabinete. Depois repita na saída de trás." : "Deixe o volume em 70%. Primeiro o som de cada lado, depois a sua voz.") {
         FlowLayoutPanel c = Ui.Coluna(), b = Ui.Barra(); b.Controls.AddRange(new Control[] { som, voz, denovo, ouvi }); ouvi.Visible = false; denovo.Enabled = false;
         FlowLayoutPanel disp = Ui.Barra(); disp.Controls.AddRange(new Control[] { Ui.Rotulo("Saída:", 10.5f, false, Ui.Sub), sai, Ui.Rotulo("Microfone:", 10.5f, false, Ui.Sub), ent }); c.Controls.AddRange(new Control[] { disp, b, aviso, nivel, esq, dir, mic, Ui.Rotulo("\nO som não pode chiar. Para testar o conector, repita com um fone ligado.\nSe a barra não mexer enquanto você fala, escolha outro microfone na lista. Se nenhum responder, está mudo, bloqueado ou com defeito.", 10.5f, false, Ui.Sub) }); Controls.Add(c);
         som.Click += delegate { Roda(TestarSom); }; voz.Click += delegate { Roda(TestarVoz); }; denovo.Click += delegate { Roda(delegate { Diz("Tocando a sua gravação..."); Audio.Tocar(gravacao, gravacao, Audio.Taxa); }); };
@@ -281,11 +287,11 @@ class PagCamera : Pagina {
 }
 
 class PagPortas : Pagina {
-    readonly LinhaTeste carga = new LinhaTeste("Carregador"), usb = new LinhaTeste("Portas USB"), hdmi = new LinhaTeste("HDMI ou monitor externo"), wifi = new LinhaTeste("Wi-Fi");
+    readonly LinhaTeste carga = new LinhaTeste("Carregador"), usb = new LinhaTeste("Portas USB"), hdmi = new LinhaTeste("HDMI ou monitor externo"), wifi = new LinhaTeste(Programa.Desktop ? "Wi-Fi (só se a placa-mãe tiver)" : "Wi-Fi"), cabo = new LinhaTeste("Rede por cabo");
     readonly System.Windows.Forms.Timer relogio = new System.Windows.Forms.Timer { Interval = 1000 }; readonly HashSet<string> portas = new HashSet<string>(); HashSet<string> antes;
     bool viuTomada, viuBateria; volatile bool visivel, lendo;
-    public PagPortas() : base("Portas e carregador", "Conecte e desconecte cada coisa. O programa percebe e marca sozinho.") {
-        FlowLayoutPanel c = Ui.Coluna(); c.Controls.AddRange(new Control[] { carga, usb, hdmi, wifi, Ui.Rotulo("\nCarregador: tire e coloque de volta.\nUSB: use o mesmo pendrive em cada porta e espere o número subir antes de passar para a próxima.\nHDMI: ligue em uma TV ou monitor.\nWi-Fi: conecte ao hotspot do seu celular.", 11, false, Ui.Sub) }); Controls.Add(c);
+    public PagPortas() : base(Programa.Desktop ? "Portas e rede" : "Portas e carregador", "Conecte e desconecte cada coisa. O programa percebe e marca sozinho.") {
+        FlowLayoutPanel c = Ui.Coluna(); c.Controls.AddRange(Programa.Desktop ? new Control[] { usb, cabo, wifi, Ui.Rotulo("\nUSB: use o mesmo pendrive em cada porta, da frente e de trás, e espere o número subir antes de passar para a próxima.\nRede: ligue um cabo do roteador. Sem cabo por perto, leve um curto e ligue no seu notebook.", 11, false, Ui.Sub) } : new Control[] { carga, usb, hdmi, wifi, Ui.Rotulo("\nCarregador: tire e coloque de volta.\nUSB: use o mesmo pendrive em cada porta e espere o número subir antes de passar para a próxima.\nHDMI: ligue em uma TV ou monitor.\nWi-Fi: conecte ao hotspot do seu celular.", 11, false, Ui.Sub) }); Controls.Add(c);
         relogio.Tick += delegate { Ler(); }; relogio.Start();
     }
     public override void Entrar() { visivel = true; Ler(); }
@@ -297,6 +303,11 @@ class PagPortas : Pagina {
         if (Screen.AllScreens.Length > 1) hdmi.Poe(Estado.Ok, "segunda tela detectada");
         if (visivel && !lendo) { lendo = true; new Thread(LerUsb) { IsBackground = true }.Start(); }
         if (visivel && wifi.Est != Estado.Ok && NetworkInterface.GetAllNetworkInterfaces().Any(n => n.NetworkInterfaceType == NetworkInterfaceType.Wireless80211 && n.OperationalStatus == OperationalStatus.Up && n.GetIPProperties().GatewayAddresses.Count > 0)) wifi.Poe(Estado.Ok, "conectado a uma rede");
+        if (Programa.Desktop) {
+            if (cabo.Est != Estado.Ok) { NetworkInterface n = NetworkInterface.GetAllNetworkInterfaces().FirstOrDefault(x => x.NetworkInterfaceType == NetworkInterfaceType.Ethernet && x.OperationalStatus == OperationalStatus.Up && x.Speed > 0 && !new[] { "virtual", "hyper-v", "vpn", "tap", "bluetooth", "vmware" }.Any(x.Description.ToLowerInvariant().Contains)); if (n != null) cabo.Poe(Estado.Ok, "ligada a " + n.Speed / 1000000 + " Mb/s" + (n.Speed < 1000000000 ? " (o normal é 1000: confira o cabo)" : "")); }
+            string dd = portas.Count + " porta(s) USB; rede por cabo " + (cabo.Est == Estado.Ok ? cabo.Info : "não testada") + "; Wi-Fi " + (wifi.Est == Estado.Ok ? "OK" : "não testado");
+            if (dd != Detalhe) Define(usb.Est == Estado.Ok && cabo.Est == Estado.Ok ? Estado.Ok : usb.Est == Estado.Ok || cabo.Est == Estado.Ok || wifi.Est == Estado.Ok ? Estado.Atencao : Estado.Pendente, dd); return;
+        }
         LinhaTeste[] t = { carga, usb, hdmi, wifi }; int ok = t.Count(l => l.Est == Estado.Ok);
         string d = "carregador " + (carga.Est == Estado.Ok ? "OK" : "não confirmado") + "; " + portas.Count + " porta(s) USB; HDMI " + (hdmi.Est == Estado.Ok ? "OK" : "não testado") + "; Wi-Fi " + (wifi.Est == Estado.Ok ? "OK" : "não testado");
         if (d != Detalhe) Define(ok == 4 ? Estado.Ok : ok > 0 ? Estado.Atencao : Estado.Pendente, d);
@@ -310,7 +321,7 @@ class PagPortas : Pagina {
             }
             NaTela(delegate {
                 if (antes != null) foreach (string n in agora.Where(a => !antes.Contains(a))) portas.Add(n.Split('|')[1]);
-                antes = agora; if (portas.Count > 0) usb.Poe(Estado.Ok, portas.Count + " porta(s) responderam. Compare com quantas o notebook tem"); else usb.Poe(Estado.Pendente, "conecte um pendrive");
+                antes = agora; if (portas.Count > 0) usb.Poe(Estado.Ok, portas.Count + " porta(s) responderam. Compare com quantas o " + (Programa.Desktop ? "gabinete" : "notebook") + " tem"); else usb.Poe(Estado.Pendente, "conecte um pendrive");
             });
         } catch (ManagementException) { } catch (COMException) { } finally { lendo = false; }
     }
@@ -319,7 +330,7 @@ class PagPortas : Pagina {
 class PagHardware : Pagina {
     readonly ListView lista = new ListView { Dock = DockStyle.Fill, View = View.Details, FullRowSelect = true, HeaderStyle = ColumnHeaderStyle.Nonclickable, BorderStyle = BorderStyle.FixedSingle, ShowItemToolTips = true, MultiSelect = false };
     readonly Label fase = Ui.Rotulo("Iniciando...", 12, true, Ui.Azul), dica = new Label { Dock = DockStyle.Bottom, Height = Ui.S(64), Font = Ui.F(10.5f, false), ForeColor = Ui.Sub, Text = "Clique em uma linha para ver a explicação." };
-    Process proc; string tmp; public readonly List<Dictionary<string, object>> Itens = new List<Dictionary<string, object>>(); public bool Terminou; public string Serie = "notebook", Modelo = "";
+    Process proc; string tmp; bool completo; public readonly List<Dictionary<string, object>> Itens = new List<Dictionary<string, object>>(); public bool Terminou; public string Serie = Programa.Desktop ? "pc" : "notebook", Modelo = "";
     public PagHardware() : base("Hardware", "Roda sozinho em segundo plano enquanto você testa o resto. O que estiver em vermelho merece atenção.") {
         PodeMarcar = false; lista.Font = Ui.F(10.5f, false); fase.Dock = DockStyle.Top; fase.AutoSize = false; fase.Height = Ui.S(34);
         lista.Columns.Add("Item"); lista.Columns.Add("Resultado"); lista.Columns.Add("Situação"); Controls.Add(lista); Controls.Add(fase); Controls.Add(dica);
@@ -331,7 +342,7 @@ class PagHardware : Pagina {
             tmp = Path.Combine(Path.GetTempPath(), "bitlap-" + Guid.NewGuid().ToString("N")); Directory.CreateDirectory(tmp);
             string ps1 = Path.Combine(tmp, "coleta.ps1");
             using (Stream r = Assembly.GetExecutingAssembly().GetManifestResourceStream("coleta.ps1")) using (FileStream f = File.Create(ps1)) r.CopyTo(f);
-            ProcessStartInfo i = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe"), "-NoProfile -ExecutionPolicy Bypass -File \"" + ps1 + "\" -Interface " + extras) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, StandardOutputEncoding = Encoding.UTF8 };
+            ProcessStartInfo i = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe"), "-NoProfile -ExecutionPolicy Bypass -File \"" + ps1 + "\" -Interface " + (Programa.Desktop ? "-Desktop " : "") + extras) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, StandardOutputEncoding = Encoding.UTF8 };
             proc = new Process { StartInfo = i, EnableRaisingEvents = true };
             proc.OutputDataReceived += delegate(object s, DataReceivedEventArgs e) { string l = e.Data; if (l == null) NaTela(Fim); else NaTela(delegate { Linha(l); }); };
             proc.Start(); proc.BeginOutputReadLine();
@@ -339,11 +350,12 @@ class PagHardware : Pagina {
     }
     void Linha(string l) {
         l = l.TrimStart('\uFEFF');
+        if (l == "##fim") { completo = true; return; }
         if (l.StartsWith("##")) { fase.Text = "Analisando: " + l.Substring(2); return; }
         if (!l.StartsWith("@@")) return;
         Dictionary<string, object> d = new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(l.Substring(2)); Itens.Add(d);
         string g = (string)d["grupo"], st = (string)d["status"], nome = (string)d["nome"];
-        if (nome == "Número de série") Serie = (string)d["valor"]; if (nome == "Modelo") Modelo = (string)d["valor"];
+        if (nome.StartsWith("Número de série") && ((string)d["valor"]).Trim() != "") Serie = (string)d["valor"]; if (nome == "Modelo") Modelo = (string)d["valor"];
         ListViewGroup lg = lista.Groups.Cast<ListViewGroup>().FirstOrDefault(x => x.Header == g); if (lg == null) { lg = new ListViewGroup(g); lista.Groups.Add(lg); }
         ListViewItem it = new ListViewItem(new[] { nome, (string)d["valor"], st == "ok" ? "OK" : st == "alerta" ? "Atenção" : st == "falha" ? "Problema" : "Informação" }, lg) { ToolTipText = (string)d["dica"] ?? "", UseItemStyleForSubItems = false };
         it.SubItems[2].ForeColor = st == "ok" ? Ui.Verde : st == "alerta" ? Ui.Amarelo : st == "falha" ? Ui.Vermelho : Ui.Sub; it.SubItems[2].Font = Ui.F(10.5f, true); lista.Items.Add(it);
@@ -351,13 +363,13 @@ class PagHardware : Pagina {
     }
     int Conta(string s) { return Itens.Count(i => (string)i["status"] == s); }
     void Calcula() { int f = Conta("falha"), a = Conta("alerta"); Define(f > 0 ? Estado.Problema : a > 0 ? Estado.Atencao : Terminou ? Estado.Ok : Estado.Pendente, (Terminou ? "" : "em andamento; ") + f + " problema(s), " + a + " ponto(s) de atenção"); }
-    void Fim() { bool completo = Itens.Any(i => (string)i["grupo"] == "Estresse"); Terminou = completo; fase.Text = completo ? "Análise concluída" : "A análise parou antes do fim"; if (completo) Calcula(); else Define(Estado.Atencao, "análise incompleta"); Limpa(); }
+    void Fim() { Terminou = completo; fase.Text = completo ? "Análise concluída" : "A análise parou antes do fim"; if (completo) Calcula(); else Define(Estado.Atencao, "análise incompleta"); Limpa(); }
     void Limpa() { try { if (tmp != null) Directory.Delete(tmp, true); } catch (IOException) { } catch (UnauthorizedAccessException) { } }
     public void Encerrar() { try { if (proc != null && !proc.HasExited) { proc.Kill(); proc.WaitForExit(3000); } } catch (InvalidOperationException) { } catch (Win32Exception) { } Limpa(); }
 }
 
 class PagChecklist : Pagina {
-    static readonly string[] T = { "Carcaça sem trincas ou marcas de abertura", "Dobradiça firme, sem estalos", "Fundo e touchpad planos (estufado indica bateria inchada)", "Luz do teclado acende", "Fecha a tampa, suspende e volta normalmente", "Liga usando só a bateria", "BIOS (F10 ao ligar) abre sem pedir senha", "Número de série igual na etiqueta e na nota fiscal", "Carregador original incluído", "Conta do vendedor removida e Windows sem login de empresa" };
+    static readonly string[] T = Programa.Desktop ? new[] { "Placa instalada é a do anúncio (aba Placa de vídeo) e a caixa é dela", "Número de série da placa igual ao da caixa e da nota fiscal", "Cabo de energia da placa bem encaixado, sem marca de queimado", "Etiqueta da fonte: marca conhecida, 650 W e selo 80 Plus", "Todas as ventoinhas giram, sem barulho de atrito", "Cooler do processador firme e sem pó grosso", "Placa-mãe sem capacitor estufado nem marca de queimado", "Vidro do gabinete sem trinca, painel frontal e botão de ligar funcionam", "Desligou da tomada, religou e o PC abriu normalmente", "Entra na BIOS (Del ou F2) sem pedir senha", "Monitor sem risco na tela e com fonte e cabo próprios", "Conta do vendedor removida do Windows", "Tudo do combinado está incluído (monitor, teclado, mouse, headset, caixas)" } : new[] { "Carcaça sem trincas ou marcas de abertura", "Dobradiça firme, sem estalos", "Fundo e touchpad planos (estufado indica bateria inchada)", "Luz do teclado acende", "Fecha a tampa, suspende e volta normalmente", "Liga usando só a bateria", "BIOS (F10 ao ligar) abre sem pedir senha", "Número de série igual na etiqueta e na nota fiscal", "Carregador original incluído", "Conta do vendedor removida e Windows sem login de empresa" };
     readonly Estado[] e = new Estado[T.Length]; readonly Button[] b = new Button[T.Length];
     public PagChecklist() : base("Checklist físico", "O que só você consegue ver. Clique uma vez: OK. Duas vezes: problema.") {
         PodeMarcar = false; FlowLayoutPanel c = Ui.Coluna(); Button todos = Ui.Botao("Marcar tudo como OK", true); todos.Click += delegate { for (int i = 0; i < e.Length; i++) e[i] = Estado.Ok; Atualiza(); }; c.Controls.Add(todos);
@@ -383,7 +395,7 @@ class PagResultado : Pagina {
     static string H(object o) { return WebUtility.HtmlEncode(Convert.ToString(o)); }
     public string Salvar(string pasta) {
         StringBuilder s = new StringBuilder("<!DOCTYPE html><html lang=\"pt-BR\"><meta charset=\"utf-8\"><title>BitLap</title><style>body{font:14px Segoe UI,sans-serif;max-width:900px;margin:24px auto;color:#17212b}table{width:100%;border-collapse:collapse}td{border-top:1px solid #d5dce3;padding:6px;vertical-align:top}td:first-child{width:28%}td:last-child{width:90px;font-weight:600}small{display:block;color:#5a6875}.Ok,.ok{color:#1b7f3b}.Atencao,.alerta{color:#9a6200}.Problema,.falha{color:#c02626}</style>");
-        PagHardware h = j.Hardware; s.Append("<h1>" + H(h.Modelo == "" ? "Notebook" : h.Modelo) + "</h1><p>Série " + H(h.Serie) + " · " + DateTime.Now.ToString("dd/MM/yyyy HH:mm") + "</p><h2>Testes</h2><table>");
+        PagHardware h = j.Hardware; s.Append("<h1>" + H(h.Modelo == "" ? "Computador" : h.Modelo) + "</h1><p>Série " + H(h.Serie) + " · " + DateTime.Now.ToString("dd/MM/yyyy HH:mm") + "</p><h2>Testes</h2><table>");
         foreach (Pagina p in j.Testes) s.Append("<tr><td>" + H(p.Nome) + "<td>" + H((p.Defeito ? "Defeito marcado manualmente. " : "") + p.Detalhe) + "<td class=" + p.Situacao + ">" + Ui.Nome(p.Situacao));
         s.Append("</table><h2>Hardware</h2><table>"); foreach (Dictionary<string, object> i in h.Itens) { string st = (string)i["status"]; s.Append("<tr><td>" + H(i["nome"]) + "<td>" + H(i["valor"]) + "<small>" + H(i["dica"]) + "</small><td class=" + st + ">" + (st == "ok" ? "OK" : st == "alerta" ? "Atenção" : st == "falha" ? "Problema" : "Info")); }
         s.Append("</table></html>"); string nome = "bitlap_" + new string(h.Serie.Select(x => char.IsLetterOrDigit(x) || x == '-' ? x : '_').ToArray()) + "_" + DateTime.Now.ToString("yyyyMMdd_HHmmss") + ".html", arq = Path.Combine(pasta, nome);
@@ -398,11 +410,20 @@ class Janela : Form {
     public IEnumerable<Pagina> Testes { get { return Paginas.Where(p => !(p is PagResultado)); } }
     readonly Panel meio = new Panel { Dock = DockStyle.Fill, Padding = new Padding(Ui.S(22), Ui.S(4), Ui.S(22), Ui.S(8)), BackColor = Color.White }; readonly Tela menu = new Tela { Dock = DockStyle.Left, Width = Ui.S(230), BackColor = Ui.Fundo, Cursor = Cursors.Hand };
     readonly Label tit = Ui.Rotulo("", 18, true, Ui.Texto), sub = Ui.Rotulo("", 11, false, Ui.Sub), selo = Ui.Rotulo("", 12, true, Ui.Verde); readonly Button defeito = Ui.Botao("Marcar defeito", false), prox = Ui.Botao("Próximo teste", true);
+#if DESKTOP
+    public readonly PagPesado Pesado = new PagPesado();
+#endif
     public Pagina Atual; IntPtr gancho; readonly Proc procGancho;
 
     public Janela() {
-        Text = "BitLap"; Font = Ui.F(10, false); BackColor = Color.White; StartPosition = FormStartPosition.CenterScreen; ClientSize = new Size(Ui.S(1120), Ui.S(640)); MinimumSize = new Size(Ui.S(860), Ui.S(540)); WindowState = FormWindowState.Maximized;
-        Paginas.AddRange(new Pagina[] { Teclado, new PagTela(), new PagTouch(), new PagSom(), new PagCamera(), new PagPortas(), Hardware, new PagChecklist(), new PagResultado(this) });
+        Text = Programa.Desktop ? "BitLap PC" : "BitLap"; Font = Ui.F(10, false); BackColor = Color.White; StartPosition = FormStartPosition.CenterScreen; ClientSize = new Size(Ui.S(1120), Ui.S(640)); MinimumSize = new Size(Ui.S(860), Ui.S(540)); WindowState = FormWindowState.Maximized;
+        Paginas.AddRange(
+#if DESKTOP
+            new Pagina[] { new PagPlaca(), Pesado, new PagMonitor(), new PagSom(), new PagPortas(), Hardware, new PagChecklist(), new PagResultado(this) }
+#else
+            new Pagina[] { Teclado, new PagTela(), new PagTouch(), new PagSom(), new PagCamera(), new PagPortas(), Hardware, new PagChecklist(), new PagResultado(this) }
+#endif
+        );
         FlowLayoutPanel topo = new FlowLayoutPanel { Dock = DockStyle.Top, Height = Ui.S(88), FlowDirection = FlowDirection.TopDown, WrapContents = false, Padding = new Padding(Ui.S(20), Ui.S(12), 0, 0) }; topo.Controls.Add(tit); topo.Controls.Add(sub);
         FlowLayoutPanel pe = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = Ui.S(58), Padding = new Padding(Ui.S(22), Ui.S(8), 0, 0), BackColor = Ui.Fundo, WrapContents = false }; selo.Margin = new Padding(Ui.S(10), Ui.S(8), 0, 0); pe.Controls.AddRange(new Control[] { prox, defeito, selo });
         Controls.Add(meio); Controls.Add(topo); Controls.Add(pe); Controls.Add(menu);
@@ -411,9 +432,13 @@ class Janela : Form {
         prox.Click += delegate { Abrir(Paginas[(Paginas.IndexOf(Atual) + 1) % Paginas.Count]); };
         defeito.Click += delegate { Atual.Defeito = !Atual.Defeito; Atual.Avisa(); };
         procGancho = Gancho;
-        Load += delegate { foreach (Pagina p in Paginas) { IntPtr h = p.Handle; } gancho = SetWindowsHookEx(13, procGancho, GetModuleHandle(null), 0); if (gancho == IntPtr.Zero) MessageBox.Show(this, "O Windows não permitiu capturar o teclado."); Abrir(Teclado); };
+        Load += delegate { foreach (Pagina p in Paginas) { IntPtr h = p.Handle; }
+#if DESKTOP
+            Pesado.PastaSaida = PastaSaida; Pesado.VerInterrompido();
+#endif
+            if (!Programa.Desktop) gancho = SetWindowsHookEx(13, procGancho, GetModuleHandle(null), 0); if (!Programa.Desktop && gancho == IntPtr.Zero) MessageBox.Show(this, "O Windows não permitiu capturar o teclado."); Abrir(Paginas.FirstOrDefault(p => p.Situacao == Estado.Problema) ?? Paginas[0]); };
         Shown += delegate { Activate(); Hardware.Iniciar(Extras); };
-        FormClosed += delegate { if (gancho != IntPtr.Zero) UnhookWindowsHookEx(gancho); foreach (Pagina p in Paginas) p.Sair(); Hardware.Encerrar(); };
+        FormClosed += delegate { if (gancho != IntPtr.Zero) UnhookWindowsHookEx(gancho); foreach (Pagina p in Paginas) { p.Sair(); p.Fechar(); } Hardware.Encerrar(); };
     }
     public void Abrir(Pagina p) { if (Atual != null) { Atual.Sair(); Atual.Visible = false; } Atual = p; tit.Text = p.Nome; sub.Text = p.Ajuda; p.Visible = true; p.BringToFront(); p.Entrar(); Rodape(); menu.Invalidate(); }
     void Rodape() {
@@ -445,6 +470,11 @@ class Janela : Form {
 }
 
 static class Programa {
+#if DESKTOP
+    public static readonly bool Desktop = true;
+#else
+    public static readonly bool Desktop = false;
+#endif
     [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
     [STAThread] static void Main(string[] args) {
         SetProcessDPIAware(); Application.EnableVisualStyles(); Application.SetCompatibleTextRenderingDefault(false);

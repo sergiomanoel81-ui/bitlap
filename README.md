@@ -1,25 +1,40 @@
 # BitLap
 
-Programa portátil para avaliar um notebook com Windows antes de comprar. Um arquivo só, com janela própria. Não instala nada, não altera configurações e não envia dados.
+Programas portáteis para avaliar um computador usado com Windows antes de comprar. Um arquivo só, com janela própria. Não instalam nada, não alteram configurações e não enviam dados.
+
+| Vai comprar | Baixe |
+|---|---|
+| **Notebook** | [BitLap.zip](https://github.com/sergiomanoel81-ui/bitlap/releases/latest/download/BitLap.zip) ou [BitLap.exe](https://github.com/sergiomanoel81-ui/bitlap/releases/latest/download/BitLap.exe) |
+| **PC desktop** | [BitLapPC.zip](https://github.com/sergiomanoel81-ui/bitlap/releases/latest/download/BitLapPC.zip) ou [BitLapPC.exe](https://github.com/sergiomanoel81-ui/bitlap/releases/latest/download/BitLapPC.exe) |
 
 ## Como usar
 
-1. Baixe o **[BitLap.zip](https://github.com/sergiomanoel81-ui/bitlap/releases/latest/download/BitLap.zip)**, clique nele com o botão direito e escolha **Extrair Tudo**. Se preferir, baixe direto o [BitLap.exe](https://github.com/sergiomanoel81-ui/bitlap/releases/latest/download/BitLap.exe).
-2. Abra o `BitLap.exe` e aceite o pedido de administrador. Como ele não tem assinatura digital, o Windows pode avisar: **Mais informações > Executar assim mesmo**.
+1. No ZIP, clique com o botão direito e escolha **Extrair Tudo**.
+2. Abra o programa e aceite o pedido de administrador. Como ele não tem assinatura digital, o Windows pode avisar: **Mais informações > Executar assim mesmo**.
 3. Vá testando: o que funciona fica verde sozinho. Clique só se vir um defeito.
-4. Em **Resultado**, salve o relatório se quiser. Ele contém o número de série do notebook.
+4. Em **Resultado**, salve o relatório se quiser. Ele contém o número de série do computador.
 
-## O que testa
+## Notebook (BitLap)
 
 - **Teclado:** cada tecla fica verde ao ser apertada, inclusive Windows, Alt+Tab e PrtSc. Teclado numérico opcional.
 - **Tela, touchpad, alto-falantes, microfone e câmera.**
 - **Portas e carregador:** percebe sozinho o que foi conectado.
 - **Hardware, em segundo plano:** mostra modelo, processador, RAM e SSD; avalia bateria, desgaste, bloqueios de empresa, senha da BIOS (HP), falhas recentes e estresse.
 
+## PC desktop (BitLapPC)
+
+- **Placa de vídeo:** mostra qual está instalada de verdade. Se disser ser RTX 5060, confere chip, núcleos e memória para pegar falsificação.
+- **Teste pesado (5 ou 15 minutos):** confere a memória de vídeo e a RAM, depois força a placa sozinha e a placa junto com o processador, para exigir da fonte. Acompanha temperatura, consumo e velocidade e compara a imagem pixel a pixel para achar artefatos.
+- **Se o PC desligar no meio,** abra o programa de novo: ele diz em que etapa, temperatura e consumo parou.
+- **Monitor:** testa os Hz máximos por 10 segundos, mede o valor real e procura pontos mortos.
+- **Som, USB, rede, hardware e checklist do gabinete.**
+
+A temperatura do processador não aparece, porque o Windows não a informa sem instalar um driver. O teste para sozinho se a placa de vídeo chegar a 95 °C. Temperatura e consumo funcionam em placas NVIDIA e AMD.
+
 ## Se o Windows bloquear o exe
 
-Há uma versão mais simples, que usa o navegador: **Code > Download ZIP**, **Extrair Tudo** e abra o `INICIAR.bat`.
+Para notebook há uma versão mais simples, que usa o navegador: **Code > Download ZIP**, **Extrair Tudo** e abra o `INICIAR.bat`.
 
 ## Compilar
 
-`compilar.ps1` gera o exe e o ZIP com o compilador que já vem no Windows.
+`compilar.ps1` gera os programas e os ZIPs com o compilador que já vem no Windows.

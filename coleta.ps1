@@ -3,6 +3,7 @@ param(
     [int]$SegundosEstresse = 60,
     [string]$PastaSaida = (Join-Path $PSScriptRoot 'resultados'),
     [switch]$Interface,   # usado pelo BitLap.exe: devolve cada item como JSON
+    [switch]$Desktop,     # versão para PC: sem bateria, e os testes de carga ficam no programa
     [switch]$NaoAbrir
 )
 $ErrorActionPreference = 'Stop'
@@ -38,8 +39,14 @@ Invoke-Teste 'Identificação' 'Modelo' {
     $bios = Get-CimInstance Win32_BIOS
     $script:serial = "$($bios.SerialNumber)".Trim()
     $script:modelo = "$($cs.Manufacturer) $($cs.Model)"
+    if ($Desktop) {
+        $pm = Get-CimInstance Win32_BaseBoard
+        $script:modelo = "PC com placa-mãe $($pm.Manufacturer) $($pm.Product)"
+        if ($serial -match '^$|O\.E\.M|Default|System Serial|^0+$') { $script:serial = "$($pm.SerialNumber)".Trim() }
+    }
     Add-Item2 'Identificação' 'Modelo' $modelo
-    Add-Item2 'Identificação' 'Número de série' $serial 'info' 'Compare com a etiqueta embaixo do notebook e com a nota fiscal. Consulte a garantia no site de suporte da HP.'
+    if ($Desktop) { Add-Item2 'Identificação' 'Número de série da placa-mãe' "$($pm.SerialNumber)".Trim() }
+    else { Add-Item2 'Identificação' 'Número de série' $serial 'info' 'Compare com a etiqueta embaixo do notebook e com a nota fiscal. Consulte a garantia no site de suporte da HP.' }
     Add-Item2 'Identificação' 'BIOS' "$($bios.SMBIOSBIOSVersion) ($($bios.ReleaseDate.ToString('dd/MM/yyyy')))"
 }
 Invoke-Teste 'Identificação' 'Processador' {
@@ -53,6 +60,11 @@ Invoke-Teste 'Identificação' 'Memória RAM' {
     $det = ($pentes | ForEach-Object { "$([math]::Round($_.Capacity/1GB)) GB $("$($_.Manufacturer)".Trim()) $($_.ConfiguredClockSpeed) MT/s" }) -join ' + '
     $slots = (Get-CimInstance Win32_PhysicalMemoryArray | Measure-Object MemoryDevices -Sum).Sum
     Add-Item2 'Identificação' 'Memória RAM' "$gb GB ($det)" 'info' "$($pentes.Count) de $slots slot(s) em uso, segundo a BIOS."
+    if ($Desktop) {
+        $vel = ($pentes | Measure-Object ConfiguredClockSpeed -Minimum).Minimum; $nom = ($pentes | Measure-Object Speed -Maximum).Maximum
+        Add-Item2 'Identificação' 'Pentes de memória' "$($pentes.Count) pente(s)" $(if ($pentes.Count -ge 2) { 'ok' } else { 'alerta' }) $(if ($pentes.Count -ge 2) { 'Com dois pentes a memória trabalha em dual channel.' } else { 'Com um pente só, o processador perde desempenho em jogos. Dá para somar outro igual depois.' })
+        Add-Item2 'Identificação' 'Velocidade da memória' "$vel MT/s" $(if ($vel -lt $nom -or $vel -le 2666) { 'alerta' } else { 'ok' }) 'Em um Ryzen 5600 o ideal é 3200 ou mais. Se estiver em 2133, 2400 ou 2666, costuma faltar só ligar o XMP na BIOS.'
+    }
 }
 Invoke-Teste 'Identificação' 'Vídeo' {
     Add-Item2 'Identificação' 'Vídeo' ((Get-CimInstance Win32_VideoController | ForEach-Object { "$($_.Name) $($_.CurrentHorizontalResolution)x$($_.CurrentVerticalResolution)" }) -join '; ')
@@ -85,7 +97,7 @@ if ($admin) {
         } else { throw 'O WinSAT não devolveu resultado.' }
     }
 }
-Invoke-Teste 'Bateria' 'Bateria' {
+if (-not $Desktop) { Invoke-Teste 'Bateria' 'Bateria' {
     $xmlPath = Join-Path $env:TEMP "bateria_$PID.xml"
     & powercfg.exe /batteryreport /xml /output $xmlPath | Out-Null
     [xml]$x = Get-Content $xmlPath -Encoding UTF8
@@ -100,7 +112,7 @@ Invoke-Teste 'Bateria' 'Bateria' {
         } else { Add-Item2 'Bateria' 'Saúde da bateria' 'Capacidade não informada' 'alerta' }
         if ([int]$b.CycleCount -gt 0) { Add-Item2 'Bateria' 'Ciclos de carga' $b.CycleCount $(if ([int]$b.CycleCount -lt 500) { 'ok' } else { 'alerta' }) }
     }
-}
+} }
 
 Write-Fase 3 "Bloqueios e procedência"
 Invoke-Teste 'Procedência' 'Vínculo com empresa' {
@@ -111,7 +123,7 @@ Invoke-Teste 'Procedência' 'Vínculo com empresa' {
     if ($ds -match 'MdmUrl\s*:\s*http') { $v += 'gerenciamento remoto (MDM)' }
     $ap = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Provisioning\Diagnostics\Autopilot' -ErrorAction SilentlyContinue
     if ($ap.CloudAssignedTenantDomain) { $v += "Autopilot: $($ap.CloudAssignedTenantDomain)" }
-    if ($v) { Add-Item2 'Procedência' 'Vínculo com empresa' ($v -join ', ') 'falha' 'O notebook está registrado em uma empresa e pode ser bloqueado depois da formatação. Não compre sem a liberação e a nota fiscal.' }
+    if ($v) { Add-Item2 'Procedência' 'Vínculo com empresa' ($v -join ', ') 'falha' 'O computador está registrado em uma empresa e pode ser bloqueado depois da formatação. Não compre sem a liberação e a nota fiscal.' }
     else { Add-Item2 'Procedência' 'Vínculo com empresa' 'Nenhum detectado neste Windows' 'ok' 'O registro no Autopilot pode só aparecer após restaurar o Windows com internet. Se der, faça isso antes de pagar.' }
 }
 Invoke-Teste 'Procedência' 'Rastreador corporativo' {
@@ -119,13 +131,13 @@ Invoke-Teste 'Procedência' 'Rastreador corporativo' {
     if ($a) { Add-Item2 'Procedência' 'Rastreador Absolute/Computrace' 'Serviço encontrado' 'falha' 'Pode permitir bloqueio remoto pela empresa dona do equipamento.' }
     else { Add-Item2 'Procedência' 'Rastreador Absolute/Computrace' 'Serviço não encontrado' 'ok' 'Confira também na BIOS (F10), em Security, se o Absolute está inativo.' }
 }
-Invoke-Teste 'Procedência' 'Senha da BIOS' {
+if (-not $Desktop) { Invoke-Teste 'Procedência' 'Senha da BIOS' {
     $p = @(Get-CimInstance -Namespace root/HP/InstrumentedBIOS -ClassName HP_BIOSPassword)
     if (-not $p) { throw 'A BIOS não informou.' }
     $def = @($p | Where-Object { $_.IsSet -eq 1 })
     if ($def) { Add-Item2 'Procedência' 'Senha da BIOS' "DEFINIDA: $($def.Name -join ', ')" 'falha' 'Exija a remoção antes de pagar: não há forma simples de tirar depois.' }
     else { Add-Item2 'Procedência' 'Senha da BIOS' 'Não definida' 'ok' }
-}
+} }
 Invoke-Teste 'Procedência' 'Ativação do Windows' {
     $l = Get-CimInstance SoftwareLicensingProduct -Filter "ApplicationID='55c92734-d682-4d71-983e-d6ec3f16059f' AND PartialProductKey IS NOT NULL" | Select-Object -First 1
     $so = Get-CimInstance Win32_OperatingSystem
@@ -146,9 +158,9 @@ Invoke-Teste 'Sistema' 'Dispositivos' {
 Invoke-Teste 'Sistema' 'Rede' {
     $n = @(Get-NetAdapter -Physical)
     $wifi = @($n | Where-Object { $_.PhysicalMediaType -match '802.11' })
-    Add-Item2 'Sistema' 'Wi-Fi' $(if ($wifi) { "$($wifi[0].InterfaceDescription) ($($wifi[0].Status))" } else { 'Não detectado' }) $(if ($wifi) { 'ok' } else { 'falha' }) 'Conecte ao hotspot do celular para testar de verdade.'
+    Add-Item2 'Sistema' 'Wi-Fi' $(if ($wifi) { "$($wifi[0].InterfaceDescription) ($($wifi[0].Status))" } else { 'Não detectado' }) $(if ($wifi) { 'ok' } elseif ($Desktop) { 'info' } else { 'falha' }) 'Conecte ao hotspot do celular para testar de verdade.'
     $bt = @(Get-PnpDevice -Class Bluetooth -ErrorAction SilentlyContinue | Where-Object Status -eq 'OK')
-    Add-Item2 'Sistema' 'Bluetooth' $(if ($bt) { 'Detectado' } else { 'Não detectado' }) $(if ($bt) { 'ok' } else { 'alerta' })
+    Add-Item2 'Sistema' 'Bluetooth' $(if ($bt) { 'Detectado' } else { 'Não detectado' }) $(if ($bt) { 'ok' } elseif ($Desktop) { 'info' } else { 'alerta' })
 }
 function Get-Eventos($filtro) { @(Get-WinEvent -FilterHashtable $filtro -ErrorAction SilentlyContinue).Count }
 Invoke-Teste 'Sistema' 'Histórico de falhas' {
@@ -159,7 +171,12 @@ Invoke-Teste 'Sistema' 'Histórico de falhas' {
     Add-Item2 'Sistema' 'Erros de hardware (90 dias)' $whea $(if ($whea) { 'alerta' } else { 'ok' })
     Add-Item2 'Sistema' 'Telas azuis (90 dias)' $bsod $(if ($bsod) { 'alerta' } else { 'ok' })
     Add-Item2 'Sistema' 'Desligamentos inesperados (90 dias)' $kp $(if ($kp -gt 2) { 'alerta' } else { 'ok' }) 'Se o Windows foi reinstalado há pouco, o histórico foi apagado e zero não prova nada.'
+    if ($Desktop) {
+        $vid = @(Get-WinEvent -LogName System -FilterXPath "*[System[((Provider[@Name='Display'] and EventID=4101) or (Provider[@Name='nvlddmkm'] and (Level=1 or Level=2))) and TimeCreated[@SystemTime>='$($desde.ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ss.000Z'))']]]" -ErrorAction SilentlyContinue).Count
+        Add-Item2 'Sistema' 'Travamentos do vídeo (90 dias)' $vid $(if ($vid) { 'alerta' } else { 'ok' }) 'O driver de vídeo parou de responder. Vários seguidos sugerem defeito na placa ou na fonte.'
+    }
 }
+if ($Desktop) { [Console]::Out.WriteLine('##fim'); return }
 
 Add-Type -TypeDefinition @'
 using System; using System.Collections.Generic; using System.Threading;
@@ -223,7 +240,7 @@ Invoke-Teste 'Estresse' 'Estresse do processador' {
     }
 }
 
-if ($Interface) { return }
+if ($Interface) { [Console]::Out.WriteLine('##fim'); return }
 
 $dados = [ordered]@{ data = (Get-Date).ToString('dd/MM/yyyy HH:mm'); modelo = $modelo; serial = $serial; admin = $admin; itens = $itens }
 $json = ($dados | ConvertTo-Json -Depth 5).Replace('</', '<\/')
