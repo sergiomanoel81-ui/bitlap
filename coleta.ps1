@@ -5,6 +5,7 @@ param(
     [int]$RamAnunciadaGB = 8,
     [int]$SsdAnunciadoGB = 256,
     [string]$ModeloAnunciado = 'ProBook 440.*G9',
+    [string]$PastaSaida = (Join-Path $PSScriptRoot 'resultados'),
     [switch]$NaoAbrir
 )
 $ErrorActionPreference = 'Stop'
@@ -230,7 +231,7 @@ $json = ($dados | ConvertTo-Json -Depth 5).Replace('</', '<\/')
 $html = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'teste.html'), [Text.Encoding]::UTF8).Replace('/*DADOS*/null', $json)
 $nome = 'teste_' + ($serial -replace '[^\w-]', '_') + '_' + (Get-Date -Format 'yyyyMMdd_HHmm') + '.html'
 try {
-    $pasta = Join-Path $PSScriptRoot 'resultados'
+    $pasta = $PastaSaida
     [void][IO.Directory]::CreateDirectory($pasta)
     $destino = Join-Path $pasta $nome
     [IO.File]::WriteAllText($destino, $html, (New-Object Text.UTF8Encoding $true))
