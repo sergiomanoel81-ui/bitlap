@@ -24,7 +24,7 @@ using System.Windows.Forms;
 [assembly: AssemblyTitle("BitLap")]
 #endif
 [assembly: AssemblyProduct("BitLap")]
-[assembly: AssemblyVersion("2.3.0.0")]
+[assembly: AssemblyVersion("2.3.1.0")]
 
 enum Estado { Pendente, Ok, Atencao, Problema }
 
@@ -369,7 +369,7 @@ class PagHardware : Pagina {
 }
 
 class PagChecklist : Pagina {
-    static readonly string[] T = Programa.Desktop ? new[] { "Placa instalada é a do anúncio (aba Placa de vídeo) e a caixa é dela", "Número de série da placa igual ao da caixa e da nota fiscal", "Cabo de energia da placa bem encaixado, sem marca de queimado", "Etiqueta da fonte: marca conhecida, 650 W e selo 80 Plus", "Todas as ventoinhas giram, sem barulho de atrito", "Cooler do processador firme e sem pó grosso", "Placa-mãe sem capacitor estufado nem marca de queimado", "Vidro do gabinete sem trinca, painel frontal e botão de ligar funcionam", "Desligou da tomada, religou e o PC abriu normalmente", "Entra na BIOS (Del ou F2) sem pedir senha", "Monitor sem risco na tela e com fonte e cabo próprios", "Conta do vendedor removida do Windows", "Tudo do combinado está incluído (monitor, teclado, mouse, headset, caixas)" } : new[] { "Carcaça sem trincas ou marcas de abertura", "Dobradiça firme, sem estalos", "Fundo e touchpad planos (estufado indica bateria inchada)", "Luz do teclado acende", "Fecha a tampa, suspende e volta normalmente", "Liga usando só a bateria", "BIOS (F10 ao ligar) abre sem pedir senha", "Número de série igual na etiqueta e na nota fiscal", "Carregador original incluído", "Conta do vendedor removida e Windows sem login de empresa" };
+    static readonly string[] T = { "Carcaça sem trincas ou marcas de abertura", "Dobradiça firme, sem estalos", "Fundo e touchpad planos (estufado indica bateria inchada)", "Luz do teclado acende", "Fecha a tampa, suspende e volta normalmente", "Liga usando só a bateria", "BIOS (F10 ao ligar) abre sem pedir senha", "Número de série igual na etiqueta e na nota fiscal", "Carregador original incluído", "Conta do vendedor removida e Windows sem login de empresa" };
     readonly Estado[] e = new Estado[T.Length]; readonly Button[] b = new Button[T.Length];
     public PagChecklist() : base("Checklist físico", "O que só você consegue ver. Clique uma vez: OK. Duas vezes: problema.") {
         PodeMarcar = false; FlowLayoutPanel c = Ui.Coluna(); Button todos = Ui.Botao("Marcar tudo como OK", true); todos.Click += delegate { for (int i = 0; i < e.Length; i++) e[i] = Estado.Ok; Atualiza(); }; c.Controls.Add(todos);
@@ -440,7 +440,7 @@ class Janela : Form {
         Text = Programa.Desktop ? "BitLap PC" : "BitLap"; Font = Ui.F(10, false); BackColor = Color.White; StartPosition = FormStartPosition.CenterScreen; ClientSize = new Size(Ui.S(1120), Ui.S(640)); MinimumSize = new Size(Ui.S(860), Ui.S(540)); WindowState = FormWindowState.Maximized;
         Paginas.AddRange(
 #if DESKTOP
-            new Pagina[] { new PagPlaca(), Pesado, new PagMonitor(), new PagSom(), new PagPortas(), Hardware, new PagChecklist(), new PagResultado(this) }
+            new Pagina[] { new PagPlaca(), Pesado, new PagMonitor(), new PagSom(), new PagPortas(), Hardware, new PagResultado(this) }
 #else
             new Pagina[] { Teclado, new PagTela(), new PagTouch(), new PagSom(), new PagCamera(), new PagPortas(), Hardware, new PagChecklist(), new PagResultado(this) }
 #endif
@@ -506,6 +506,7 @@ static class Programa {
             try { Process.Start(new ProcessStartInfo(exe, extras) { UseShellExecute = true, Verb = "runas" }); return; } catch (Win32Exception) { } // recusou: segue com leitura limitada
         }
         using (Graphics g = Graphics.FromHwnd(IntPtr.Zero)) Ui.Escala = g.DpiX / 96f;
+        Laudo.Registra("programa aberto");
         Janela j = new Janela { PastaSaida = Path.GetDirectoryName(exe), Extras = extras };
 #if AUTOTESTE
         Autoteste.Ligar(j);
