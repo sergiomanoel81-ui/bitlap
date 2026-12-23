@@ -2,7 +2,7 @@
 param(
     [int]$SegundosEstresse = 60,
     [string]$PastaSaida = (Join-Path $PSScriptRoot 'resultados'),
-    [switch]$Interface,   # usado pelo TesteNotebook.exe: devolve cada item como JSON
+    [switch]$Interface,   # usado pelo BitLap.exe: devolve cada item como JSON
     [switch]$NaoAbrir
 )
 $ErrorActionPreference = 'Stop'

@@ -23,9 +23,9 @@ static class Autoteste {
                 log.WriteLine("gancho: " + j.Teclado.Detalhe.Split(';')[0]);
                 j.Teclado.Evento(0x21D, false, true, "falso"); j.Teclado.Evento(0x38, true, true, "AltGr"); j.Teclado.Evento(0x38, true, false, "AltGr"); log.WriteLine("com AltGr: " + j.Teclado.Detalhe.Split(';')[0]);
                 foto("0-parcial");
-                foreach (int c in Enumerable.Range(1, 0x73)) foreach (bool x in new[] { false, true }) { if (c == 0x54 || c == 0x2A || (c == 0x36 && x) || (c == 0x38 && x)) continue; // já simuladas ou equivalentes
-                    j.Teclado.Evento(c, x, true, "k"); j.Teclado.Evento(c, x, false, "k"); }
-                log.WriteLine("todas: " + j.Teclado.Situacao + " | " + j.Teclado.Detalhe);
+                foreach (int c in Enumerable.Range(1, 0x73)) foreach (bool x in new[] { false, true }) { if ((c == 0x45 && x) || c == 0x54 || c == 0x2A || (c == 0x36 && x) || (c == 0x38 && x)) continue; // já simuladas ou equivalentes
+                    j.Teclado.Evento(c, x, true, (Keys.None).ToString()); j.Teclado.Evento(c, x, false, "None"); }
+                log.WriteLine("todas (esperado 102): " + j.Teclado.Situacao + " | " + j.Teclado.Detalhe);
                 short[] tom = Audio.Tom(880, Audio.Taxa, 1.4), g = new short[Audio.Taxa * 3]; Random r = new Random(1); for (int i = 0; i < g.Length; i++) g[i] = (short)(r.Next(-300, 300) + (i >= 12000 && i < 12000 + tom.Length ? tom[i - 12000] / 8 : 0));
                 log.WriteLine("tom 880 detectado: " + Audio.Detecta(g, 880) + "; 1320 (deve ser False): " + Audio.Detecta(g, 1320));
             } else if (p - 2 < j.Paginas.Count) { j.Abrir(j.Paginas[p - 2]); Application.DoEvents(); foto((p - 1) + "-" + new string(j.Atual.Nome.Where(char.IsLetter).ToArray())); }

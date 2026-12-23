@@ -18,9 +18,9 @@ using System.Threading;
 using System.Web.Script.Serialization;
 using System.Windows.Forms;
 
-[assembly: AssemblyTitle("Teste de notebook usado")]
-[assembly: AssemblyProduct("Teste de notebook")]
-[assembly: AssemblyVersion("2.0.0.0")]
+[assembly: AssemblyTitle("BitLap")]
+[assembly: AssemblyProduct("BitLap")]
+[assembly: AssemblyVersion("2.1.0.0")]
 
 enum Estado { Pendente, Ok, Atencao, Problema }
 
@@ -64,9 +64,11 @@ abstract class Pagina : Panel {
 
 // ---------- Teclado ----------
 class PagTeclado : Pagina {
-    class Tecla { public int Cod; public string Txt; public float Larg; public RectangleF R; public bool Foi, Presa, Ignora, Ruim; public long Solta; }
+    class Tecla { public int Cod; public string Txt; public float Larg; public RectangleF R, Pos; public bool Num, Foi, Presa, Ignora, Ruim; public long Solta; }
     readonly List<List<Tecla>> filas = new List<List<Tecla>>();
     readonly Dictionary<int, Tecla> mapa = new Dictionary<int, Tecla>();
+    bool comNum; readonly Button botaoNum = Ui.Botao("", false); // teclado numérico: opcional
+    IEnumerable<Tecla> Ativas { get { return mapa.Values.Where(t => !t.Num || comNum); } }
     readonly SortedSet<string> extras = new SortedSet<string>();
     readonly Tela area = new Tela { Dock = DockStyle.Fill };
     readonly Label resumo = Ui.Rotulo("", 13, true, Ui.Texto), falta = Ui.Rotulo("", 10, false, Ui.Sub);
@@ -79,14 +81,18 @@ class PagTeclado : Pagina {
         Fila("Caps:3A:1.8 A:1E S:1F D:20 F:21 G:22 H:23 J:24 K:25 L:26 Ç:27 ^:28 ]~}:2B PgDn:151:2.2");
         Fila("Shift:2A:1.3 \\~|:56 Z:2C X:2D C:2E V:2F B:30 N:31 M:32 ,:33 .:34 ;:35 /~?:73 Shift~dir.:36:1.7 End:14F");
         Fila("Ctrl:1D:1.2 Fn:FFF Win:15B Alt:38 Espaço:39:5 AltGr:138 Ctrl~dir.:11D ←:14B ↑:148 ↓:150 →:14D");
+        // Numérico: texto:código:coluna:linha:largura:altura
+        foreach (string d in "Num:145:0:0:1:1 /:135:1:0:1:1 *:37:2:0:1:1 -:4A:3:0:1:1 7:47:0:1:1:1 8:48:1:1:1:1 9:49:2:1:1:1 +:4E:3:1:1:2 4:4B:0:2:1:1 5:4C:1:2:1:1 6:4D:2:2:1:1 1:4F:0:3:1:1 2:50:1:3:1:1 3:51:2:3:1:1 Enter:11C:3:3:1:2 0:52:0:4:2:1 ,:53:2:4:1:1".Split(' ')) {
+            string[] c = d.Split(':'); Tecla t = new Tecla { Txt = c[0], Cod = Convert.ToInt32(c[1], 16), Num = true, Pos = new RectangleF(int.Parse(c[2]), int.Parse(c[3]), int.Parse(c[4]), int.Parse(c[5])) }; mapa.Add(t.Cod, t);
+        }
         mapa[0xFFF].Ignora = true; // o Fn é tratado dentro do teclado e o Windows não o enxerga
         FlowLayoutPanel baixo = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = Ui.S(150), FlowDirection = FlowDirection.TopDown, WrapContents = false };
         Button zera = Ui.Botao("Recomeçar", false);
         zera.Click += delegate { foreach (Tecla t in mapa.Values) { t.Foi = t.Presa = t.Ruim = false; t.Solta = 0; t.Ignora = t.Cod == 0xFFF; } extras.Clear(); Atualiza(); };
-        baixo.Controls.AddRange(new Control[] { resumo, falta, zera });
+        botaoNum.Click += delegate { comNum = !comNum; Atualiza(); }; FlowLayoutPanel bs = Ui.Barra(); bs.Controls.Add(botaoNum); bs.Controls.Add(zera); baixo.Controls.AddRange(new Control[] { resumo, falta, bs });
         Controls.Add(area); Controls.Add(baixo);
         area.Paint += Pinta;
-        area.MouseClick += delegate(object s, MouseEventArgs e) { foreach (Tecla t in mapa.Values) if (t.R.Contains(e.Location) && !t.Foi) { t.Ignora = !t.Ignora; Atualiza(); break; } };
+        area.MouseClick += delegate(object s, MouseEventArgs e) { foreach (Tecla t in Ativas) if (t.R.Contains(e.Location) && !t.Foi) { t.Ignora = !t.Ignora; Atualiza(); break; } };
         Resize += delegate { falta.MaximumSize = new Size(Math.Max(200, Width - Ui.S(20)), 0); };
         Atualiza();
     }
@@ -103,10 +109,12 @@ class PagTeclado : Pagina {
         if (scan > 0xFF) return;            // Ctrl falso que o Windows cria junto do AltGr
         if (scan == 0x36) estendida = false; // o Shift direito às vezes chega como estendido
         if (scan == 0x54) { scan = 0x37; estendida = true; } // Alt+PrtSc
+        if (scan == 0x45) estendida = nomeVk != "Pause"; // NumLock e Pause dividem o mesmo código
         int cod = scan | (estendida ? 0x100 : 0);
         Tecla t;
         if (!mapa.TryGetValue(cod, out t)) { if (desce && cod != 0x12A && cod != 0x136) { extras.Add(nomeVk); Atualiza(); } return; }
         if (desce) {
+            if (t.Num) comNum = true; // apertou uma tecla do numérico: ele existe
             if (t.Presa) return; // repetição normal de tecla segurada
             long agora = Stopwatch.GetTimestamp();
             if (t.Solta != 0 && (agora - t.Solta) * 1000.0 / Stopwatch.Frequency < 35) t.Ruim = true;
@@ -116,34 +124,37 @@ class PagTeclado : Pagina {
     }
     public override void Sair() { foreach (Tecla t in mapa.Values) t.Presa = false; }
     void Atualiza() {
-        List<Tecla> valem = mapa.Values.Where(t => !t.Ignora).ToList();
-        int foi = valem.Count(t => t.Foi); string faltam = string.Join("  ", valem.Where(t => !t.Foi).Select(t => t.Txt).ToArray()), ruins = string.Join(", ", valem.Where(t => t.Ruim).Select(t => t.Txt).ToArray());
+        botaoNum.Text = comNum ? "Tirar teclado numérico" : "Com teclado numérico"; List<Tecla> valem = Ativas.Where(t => !t.Ignora).ToList();
+        int foi = valem.Count(t => t.Foi); string faltam = string.Join("  ", valem.Where(t => !t.Foi).Select(t => t.Num ? "Num" + (t.Txt == "Num" ? "Lock" : t.Txt) : t.Txt).ToArray()), ruins = string.Join(", ", valem.Where(t => t.Ruim).Select(t => t.Txt).ToArray());
         resumo.Text = foi + " de " + valem.Count + " teclas" + (faltam == "" ? ": todas responderam" : "");
         resumo.ForeColor = faltam == "" ? Ui.Verde : Ui.Texto;
         falta.Text = (ruins != "" ? "Repetindo sozinhas: " + ruins + "\n" : "") + "Se F1 a F12 mudarem volume ou brilho, aperte junto com Fn. Tecla que não existe neste modelo: clique nela para ignorar." + (extras.Count > 0 ? "\nTeclas especiais detectadas: " + string.Join(", ", extras.ToArray()) : "");
-        int ign = mapa.Values.Count(t => t.Ignora && t.Cod != 0xFFF);
+        int ign = Ativas.Count(t => t.Ignora && t.Cod != 0xFFF);
         string d = foi + " de " + valem.Count + " teclas" + (ign > 0 ? ", " + ign + " ignorada(s)" : "") + (ruins != "" ? "; repetindo: " + ruins : "") + (foi > 0 && faltam != "" ? "; sem resposta: " + faltam : "");
         Define(ruins != "" ? Estado.Problema : faltam == "" ? Estado.Ok : foi > 0 ? Estado.Atencao : Estado.Pendente, d);
         area.Invalidate();
     }
     void Pinta(object s, PaintEventArgs e) {
         Graphics g = e.Graphics; g.SmoothingMode = SmoothingMode.AntiAlias;
-        float gap = Ui.S(5), alt = Math.Min(Ui.S(70), (area.Height - gap * 7) / 6f), y = gap;
-        using (Font f = Ui.F(10.5f, false)) using (StringFormat sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
+        float gap = Ui.S(5), alt = Math.Min(Ui.S(70), (area.Height - gap * 7) / 6f), y = gap, numW = comNum ? area.Width * 0.2f : 0, larg = area.Width - numW;
+        using (Font f = Ui.F(10.5f, false)) using (StringFormat sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center }) {
             foreach (List<Tecla> l in filas) {
-                float un = (area.Width - gap * (l.Count + 1)) / l.Sum(t => t.Larg), x = gap;
-                foreach (Tecla t in l) {
-                    t.R = new RectangleF(x, y, un * t.Larg, alt); x += un * t.Larg + gap;
-                    Color c = t.Presa ? Ui.Azul : t.Ruim ? Ui.VermelhoClaro : t.Foi ? Ui.VerdeClaro : t.Ignora ? Color.FromArgb(222, 226, 230) : Color.White;
-                    using (Brush b = new SolidBrush(c)) g.FillRectangle(b, t.R);
-                    using (Pen p = new Pen(t.Ruim ? Ui.Vermelho : t.Foi ? Ui.Verde : Color.FromArgb(160, 170, 180))) g.DrawRectangle(p, t.R.X, t.R.Y, t.R.Width, t.R.Height);
-                    using (Brush b = new SolidBrush(t.Presa ? Color.White : t.Ignora ? Ui.Sub : Ui.Texto)) g.DrawString(t.Txt, f, b, t.R, sf);
-                }
+                float un = (larg - gap * (l.Count + 1)) / l.Sum(t => t.Larg), x = gap;
+                foreach (Tecla t in l) { t.R = new RectangleF(x, y, un * t.Larg, alt); x += un * t.Larg + gap; Desenha(g, t, f, sf); }
                 y += alt + gap;
             }
+            if (!comNum) return;
+            float ini = larg + Ui.S(12), c = (area.Width - ini - gap * 4) / 4f, topo = gap + alt + gap; // alinhado à fila dos números
+            foreach (Tecla t in mapa.Values.Where(k => k.Num)) { t.R = new RectangleF(ini + t.Pos.X * (c + gap), topo + t.Pos.Y * (alt + gap), t.Pos.Width * (c + gap) - gap, t.Pos.Height * (alt + gap) - gap); Desenha(g, t, f, sf); }
+        }
+    }
+    static void Desenha(Graphics g, Tecla t, Font f, StringFormat sf) {
+        Color c = t.Presa ? Ui.Azul : t.Ruim ? Ui.VermelhoClaro : t.Foi ? Ui.VerdeClaro : t.Ignora ? Color.FromArgb(222, 226, 230) : Color.White;
+        using (Brush b = new SolidBrush(c)) g.FillRectangle(b, t.R);
+        using (Pen p = new Pen(t.Ruim ? Ui.Vermelho : t.Foi ? Ui.Verde : Color.FromArgb(160, 170, 180))) g.DrawRectangle(p, t.R.X, t.R.Y, t.R.Width, t.R.Height);
+        using (Brush b = new SolidBrush(t.Presa ? Color.White : t.Ignora ? Ui.Sub : Ui.Texto)) g.DrawString(t.Txt, f, b, t.R, sf);
     }
 }
-
 // ---------- Tela ----------
 class PagTela : Pagina {
     public PagTela() : base("Tela", "Limpe a tela e procure pontos fixos, manchas, listras e luz vazando nas bordas.") {
@@ -317,7 +328,7 @@ class PagHardware : Pagina {
     }
     public void Iniciar(string extras) {
         try {
-            tmp = Path.Combine(Path.GetTempPath(), "teste-notebook-" + Guid.NewGuid().ToString("N")); Directory.CreateDirectory(tmp);
+            tmp = Path.Combine(Path.GetTempPath(), "bitlap-" + Guid.NewGuid().ToString("N")); Directory.CreateDirectory(tmp);
             string ps1 = Path.Combine(tmp, "coleta.ps1");
             using (Stream r = Assembly.GetExecutingAssembly().GetManifestResourceStream("coleta.ps1")) using (FileStream f = File.Create(ps1)) r.CopyTo(f);
             ProcessStartInfo i = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe"), "-NoProfile -ExecutionPolicy Bypass -File \"" + ps1 + "\" -Interface " + extras) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, StandardOutputEncoding = Encoding.UTF8 };
@@ -371,11 +382,11 @@ class PagResultado : Pagina {
     }
     static string H(object o) { return WebUtility.HtmlEncode(Convert.ToString(o)); }
     public string Salvar(string pasta) {
-        StringBuilder s = new StringBuilder("<!DOCTYPE html><html lang=\"pt-BR\"><meta charset=\"utf-8\"><title>Teste de notebook</title><style>body{font:14px Segoe UI,sans-serif;max-width:900px;margin:24px auto;color:#17212b}table{width:100%;border-collapse:collapse}td{border-top:1px solid #d5dce3;padding:6px;vertical-align:top}td:first-child{width:28%}td:last-child{width:90px;font-weight:600}small{display:block;color:#5a6875}.Ok,.ok{color:#1b7f3b}.Atencao,.alerta{color:#9a6200}.Problema,.falha{color:#c02626}</style>");
+        StringBuilder s = new StringBuilder("<!DOCTYPE html><html lang=\"pt-BR\"><meta charset=\"utf-8\"><title>BitLap</title><style>body{font:14px Segoe UI,sans-serif;max-width:900px;margin:24px auto;color:#17212b}table{width:100%;border-collapse:collapse}td{border-top:1px solid #d5dce3;padding:6px;vertical-align:top}td:first-child{width:28%}td:last-child{width:90px;font-weight:600}small{display:block;color:#5a6875}.Ok,.ok{color:#1b7f3b}.Atencao,.alerta{color:#9a6200}.Problema,.falha{color:#c02626}</style>");
         PagHardware h = j.Hardware; s.Append("<h1>" + H(h.Modelo == "" ? "Notebook" : h.Modelo) + "</h1><p>Série " + H(h.Serie) + " · " + DateTime.Now.ToString("dd/MM/yyyy HH:mm") + "</p><h2>Testes</h2><table>");
         foreach (Pagina p in j.Testes) s.Append("<tr><td>" + H(p.Nome) + "<td>" + H((p.Defeito ? "Defeito marcado manualmente. " : "") + p.Detalhe) + "<td class=" + p.Situacao + ">" + Ui.Nome(p.Situacao));
         s.Append("</table><h2>Hardware</h2><table>"); foreach (Dictionary<string, object> i in h.Itens) { string st = (string)i["status"]; s.Append("<tr><td>" + H(i["nome"]) + "<td>" + H(i["valor"]) + "<small>" + H(i["dica"]) + "</small><td class=" + st + ">" + (st == "ok" ? "OK" : st == "alerta" ? "Atenção" : st == "falha" ? "Problema" : "Info")); }
-        s.Append("</table></html>"); string nome = "teste_" + new string(h.Serie.Select(x => char.IsLetterOrDigit(x) || x == '-' ? x : '_').ToArray()) + "_" + DateTime.Now.ToString("yyyyMMdd_HHmmss") + ".html", arq = Path.Combine(pasta, nome);
+        s.Append("</table></html>"); string nome = "bitlap_" + new string(h.Serie.Select(x => char.IsLetterOrDigit(x) || x == '-' ? x : '_').ToArray()) + "_" + DateTime.Now.ToString("yyyyMMdd_HHmmss") + ".html", arq = Path.Combine(pasta, nome);
         try { File.WriteAllText(arq, s.ToString(), new UTF8Encoding(true)); } catch (UnauthorizedAccessException) { arq = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), nome); File.WriteAllText(arq, s.ToString(), new UTF8Encoding(true)); }
         return arq;
     }
@@ -390,7 +401,7 @@ class Janela : Form {
     public Pagina Atual; IntPtr gancho; readonly Proc procGancho;
 
     public Janela() {
-        Text = "Teste de notebook"; Font = Ui.F(10, false); BackColor = Color.White; StartPosition = FormStartPosition.CenterScreen; ClientSize = new Size(Ui.S(1120), Ui.S(640)); MinimumSize = new Size(Ui.S(860), Ui.S(540)); WindowState = FormWindowState.Maximized;
+        Text = "BitLap"; Font = Ui.F(10, false); BackColor = Color.White; StartPosition = FormStartPosition.CenterScreen; ClientSize = new Size(Ui.S(1120), Ui.S(640)); MinimumSize = new Size(Ui.S(860), Ui.S(540)); WindowState = FormWindowState.Maximized;
         Paginas.AddRange(new Pagina[] { Teclado, new PagTela(), new PagTouch(), new PagSom(), new PagCamera(), new PagPortas(), Hardware, new PagChecklist(), new PagResultado(this) });
         FlowLayoutPanel topo = new FlowLayoutPanel { Dock = DockStyle.Top, Height = Ui.S(88), FlowDirection = FlowDirection.TopDown, WrapContents = false, Padding = new Padding(Ui.S(20), Ui.S(12), 0, 0) }; topo.Controls.Add(tit); topo.Controls.Add(sub);
         FlowLayoutPanel pe = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = Ui.S(58), Padding = new Padding(Ui.S(22), Ui.S(8), 0, 0), BackColor = Ui.Fundo, WrapContents = false }; selo.Margin = new Padding(Ui.S(10), Ui.S(8), 0, 0); pe.Controls.AddRange(new Control[] { prox, defeito, selo });
