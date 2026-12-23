@@ -32,14 +32,15 @@ A temperatura do processador não aparece, porque o Windows não a informa sem i
 
 ## Quando o vendedor testa e manda o resultado
 
-1. Passe a ele o link e um código qualquer inventado na hora.
-2. Ele roda os testes e, em **Resultado**, digita o código e clica em **Gerar arquivo criptografado**.
-3. Ele manda o arquivo `.bitlap`, que leva resultados, leituras e números de série das peças. Nada é enviado sozinho.
-4. O comprador abre com `abrir-laudo.ps1 arquivo.bitlap -Codigo CODIGO`. No dia da compra, gere outro no mesmo PC e use `-Comparar` para ver se as peças são as mesmas.
+1. Ele roda os testes e, em **Resultado**, clica em **Salvar relatório**.
+2. Ele manda o arquivo `.html`, que abre em qualquer navegador e leva resultados e números de série das peças. Nada é enviado sozinho.
+3. No fim do arquivo vai um selo: uma cópia criptografada dos dados. Só o comprador consegue abrir. O leitor do selo para `.html` ainda não está publicado; o `abrir-laudo.ps1` daqui lê só os arquivos `.bitlap` das versões 2.3 e 2.4.
+4. No dia da compra, salve outro relatório no mesmo PC e compare as peças.
 
-O programa publicado aqui fecha os arquivos com a chave do autor, e só ele consegue abrir. Para usar a sua, rode `abrir-laudo.ps1 -CriarChave` e compile.
+O programa publicado aqui fecha o selo com a chave do autor, e só ele consegue abrir. Para usar a sua, rode `abrir-laudo.ps1 -CriarChave` em uma cópia sua do código e compile.
 
-O selo acusa qualquer edição no arquivo. Ele não impede que alguém com conhecimento recompile o código e crie um laudo falso, nem que rode em outro PC. Por isso, confira pessoalmente antes de pagar.
+O selo não impede que alguém com conhecimento recompile o código e crie um relatório falso, nem que rode em outro PC. Por isso, confira pessoalmente antes de pagar.
+
 ## Se o Windows bloquear o exe
 
 Para notebook há uma versão mais simples, que usa o navegador: **Code > Download ZIP**, **Extrair Tudo** e abra o `INICIAR.bat`.

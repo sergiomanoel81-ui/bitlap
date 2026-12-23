@@ -1,4 +1,4 @@
-// Laudo criptografado para o comprador. O programa só tem a chave pública: fecha o arquivo, mas não consegue abrir.
+// Selo do relatório: cópia criptografada que só o comprador abre. O programa só tem a chave pública: fecha, mas não consegue abrir.
 // Formato: "BITLAP01" | tamanho da chave (2 bytes) | chaves AES e HMAC em RSA-OAEP | IV | conteúdo gzip em AES-256-CBC | HMAC-SHA256 de tudo.
 // Limite conhecido: o arquivo acusa edição, mas quem recompilar este código consegue criar um laudo falso do zero.
 using System;
@@ -36,16 +36,16 @@ static class Laudo {
 #endif
         return d;
     }
-    public static string Gerar(string pasta, string codigo, IEnumerable<Pagina> testes, PagHardware hw, object leituras) {
-        string exe = Assembly.GetExecutingAssembly().Location, hash; using (SHA256 s = SHA256.Create()) using (FileStream f = File.OpenRead(exe)) hash = BitConverter.ToString(s.ComputeHash(f)).Replace("-", "").ToLowerInvariant();
+    // Devolve o selo que vai no fim do relatório: uma cópia criptografada dos dados e o hash da parte visível.
+    public static string Selo(string visivel, IEnumerable<Pagina> testes, PagHardware hw, object leituras) {
+        string exe = Assembly.GetExecutingAssembly().Location, hash; using (SHA256 s = SHA256.Create()) using (FileStream f = File.OpenRead(exe)) hash = Hex(s.ComputeHash(f));
         Dictionary<string, object> d = new Dictionary<string, object>();
-        d["programa"] = (Programa.Desktop ? "BitLapPC " : "BitLap ") + Assembly.GetExecutingAssembly().GetName().Version.ToString(3); d["sha256"] = hash; d["codigo"] = codigo; d["gerado"] = DateTime.Now.ToString("yyyy-MM-ddTHH:mm:sszzz"); d["abertoUtc"] = Aberto.ToString("yyyy-MM-ddTHH:mm:ssZ"); d["ligadoHaMin"] = (long)(GetTickCount64() / 60000); d["administrador"] = Programa.Admin;
+        d["programa"] = (Programa.Desktop ? "BitLapPC " : "BitLap ") + Assembly.GetExecutingAssembly().GetName().Version.ToString(3); d["sha256"] = hash; d["gerado"] = DateTime.Now.ToString("yyyy-MM-ddTHH:mm:sszzz"); d["abertoUtc"] = Aberto.ToString("yyyy-MM-ddTHH:mm:ssZ"); d["ligadoHaMin"] = (long)(GetTickCount64() / 60000); d["administrador"] = Programa.Admin;
         d["testes"] = testes.Select(p => new Dictionary<string, object> { { "nome", p.Nome }, { "situacao", p.Situacao.ToString() }, { "detalhe", p.Detalhe }, { "defeitoMarcado", p.Defeito } }).ToArray(); d["hardware"] = hw.Itens; lock (Historico) d["historico"] = Historico.ToArray(); d["leituras"] = leituras; d["pecas"] = Pecas();
-        byte[] arq = Fecha(Encoding.UTF8.GetBytes(new JavaScriptSerializer { MaxJsonLength = int.MaxValue }.Serialize(d))); string nome = "BitLap_" + DateTime.Now.ToString("yyyyMMdd_HHmmss") + ".bitlap", dest = Path.Combine(pasta, nome);
-        try { File.WriteAllBytes(dest, arq); } catch (UnauthorizedAccessException) { dest = Desktop(nome); File.WriteAllBytes(dest, arq); } catch (IOException) { dest = Desktop(nome); File.WriteAllBytes(dest, arq); }
-        return dest;
+        using (SHA256 s = SHA256.Create()) d["sha256Visivel"] = Hex(s.ComputeHash(Encoding.UTF8.GetBytes(visivel.Replace("\r\n", "\n"))));
+        return "<!--BITLAP-SELO:" + Convert.ToBase64String(Fecha(Encoding.UTF8.GetBytes(new JavaScriptSerializer { MaxJsonLength = int.MaxValue }.Serialize(d)))) + "-->";
     }
-    static string Desktop(string n) { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), n); }
+    static string Hex(byte[] b) { return BitConverter.ToString(b).Replace("-", "").ToLowerInvariant(); }
     [DllImport("kernel32.dll")] static extern ulong GetTickCount64();
     static byte[] Fecha(byte[] claro) {
         byte[] ks = new byte[64], iv = new byte[16], env, cif; using (RNGCryptoServiceProvider g = new RNGCryptoServiceProvider()) { g.GetBytes(ks); g.GetBytes(iv); }

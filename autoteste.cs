@@ -31,7 +31,7 @@ static class Autoteste {
             } else if (p - 2 < j.Paginas.Count) { j.Abrir(j.Paginas[p - 2]); Application.DoEvents(); foto((p - 1) + "-" + new string(j.Atual.Nome.Where(char.IsLetter).ToArray())); }
             else if (j.Hardware.Terminou || p > 90) {
                 t.Stop(); foreach (Pagina q in j.Testes) log.WriteLine(q.Nome + ": " + q.Situacao + " | " + q.Detalhe);
-                j.Abrir(j.Hardware); Application.DoEvents(); foto("final-hardware"); PagResultado pr = (PagResultado)j.Paginas.Last(); pr.Silencioso = true; log.WriteLine("laudo: " + pr.Exportar()); log.WriteLine("relatorio: " + ((PagResultado)j.Paginas.Last()).Salvar(dir)); log.Dispose(); j.Close();
+                j.Abrir(j.Hardware); Application.DoEvents(); foto("final-hardware"); log.WriteLine("relatorio: " + ((PagResultado)j.Paginas.Last()).Salvar(dir)); log.Dispose(); j.Close();
             }
         };
         j.Shown += delegate { t.Start(); };

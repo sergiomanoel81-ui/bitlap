@@ -24,7 +24,7 @@ using System.Windows.Forms;
 [assembly: AssemblyTitle("BitLap")]
 #endif
 [assembly: AssemblyProduct("BitLap")]
-[assembly: AssemblyVersion("2.4.0.0")]
+[assembly: AssemblyVersion("2.5.0.0")]
 
 enum Estado { Pendente, Ok, Atencao, Problema }
 
@@ -384,29 +384,18 @@ class PagChecklist : Pagina {
 }
 
 class PagResultado : Pagina {
-    readonly Janela j; readonly FlowLayoutPanel c = Ui.Coluna(); string codigo = "";
+    readonly Janela j; readonly FlowLayoutPanel c = Ui.Coluna();
     public PagResultado(Janela dona) : base("Resultado", "Resumo de tudo. O que não está verde merece conversa com o vendedor.") { j = dona; PodeMarcar = false; Controls.Add(c); }
     public override void Entrar() {
         c.SuspendLayout(); foreach (Control x in c.Controls.Cast<Control>().ToArray()) x.Dispose(); c.Controls.Clear();
         foreach (Pagina p in j.Testes) c.Controls.Add(new Label { AutoSize = true, MaximumSize = new Size(Math.Max(300, Width - Ui.S(40)), 0), Font = Ui.F(11, false), ForeColor = Ui.Cor(p.Situacao), Margin = new Padding(0, 0, 0, Ui.S(9)), Text = Ui.Nome(p.Situacao).ToUpper() + "   " + p.Nome + (p.Defeito ? ": defeito marcado por você" : "") + (p.Detalhe != "" ? "\n" + p.Detalhe : "") });
-        Button b = Ui.Botao("Salvar relatório", true); b.Click += delegate { try { string f = Salvar(j.PastaSaida); Process.Start("explorer.exe", "\"" + f + "\""); } catch (Exception x) { MessageBox.Show(this, "Não foi possível salvar: " + x.Message, "Relatório"); } }; c.Controls.Add(b);
-        c.Controls.Add(Ui.Rotulo("O arquivo fica ao lado do programa e abre no navegador, onde Ctrl+P salva em PDF. Contém o número de série.", 10, false, Ui.Sub));
-        c.Controls.Add(Ui.Rotulo("\nEnviar para o comprador", 14, true, Ui.Texto)); FlowLayoutPanel l = Ui.Barra(); TextBox t = new TextBox { Text = codigo, Width = Ui.S(180), MaxLength = 40, Font = Ui.F(12, false), Margin = new Padding(0, Ui.S(4), Ui.S(12), 0) }; t.TextChanged += delegate { codigo = t.Text; };
-        Button g = Ui.Botao("Gerar arquivo criptografado", true); g.Click += delegate { Exportar(); }; Label r = Ui.Rotulo("Código que o comprador passou:", 11, false, Ui.Texto); r.Margin = new Padding(0, Ui.S(8), Ui.S(8), 0); l.Controls.AddRange(new Control[] { r, t, g }); c.Controls.Add(l);
-        c.Controls.Add(Ui.Rotulo("Só o comprador consegue abrir, e qualquer alteração no arquivo é acusada. Nada é enviado sozinho: mande o arquivo .bitlap por WhatsApp (como documento) ou e-mail.\nVai dentro: os resultados acima, as leituras dos testes e os números de série das peças. Não vão arquivos, senhas, contas nem o nome do computador.", 10, false, Ui.Sub)); c.ResumeLayout();
+        Button b = Ui.Botao("Salvar relatório", true); b.Click += delegate {
+            string[] falta = j.Testes.Where(p => p.Situacao == Estado.Pendente || !Pronto(p)).Select(p => p.Nome).ToArray();
+            if (falta.Length > 0 && MessageBox.Show(this, "Ainda não terminou: " + string.Join(", ", falta) + ".\n\nSalvar o relatório assim mesmo?", "Relatório", MessageBoxButtons.YesNo) != DialogResult.Yes) return;
+            try { Cursor.Current = Cursors.WaitCursor; string f = Salvar(j.PastaSaida); Process.Start("explorer.exe", "\"" + f + "\""); } catch (Exception x) { MessageBox.Show(this, "Não foi possível salvar: " + x.Message, "Relatório"); } }; c.Controls.Add(b);
+        c.Controls.Add(Ui.Rotulo("O arquivo .html fica ao lado do programa e abre no navegador. Mande o próprio arquivo: PDF ou print perdem o selo. Nada é enviado sozinho.\nContém os resultados, os números de série das peças e um selo criptografado que acusa qualquer alteração.", 10, false, Ui.Sub));
+        c.ResumeLayout();
     }
-    public string Exportar() {
-        string[] falta = j.Testes.Where(p => p.Situacao == Estado.Pendente || !Pronto(p)).Select(p => p.Nome).ToArray();
-        if (falta.Length > 0 && !Silencioso && MessageBox.Show(this, "Ainda não terminou: " + string.Join(", ", falta) + ".\n\nGerar o arquivo assim mesmo?", "Enviar para o comprador", MessageBoxButtons.YesNo) != DialogResult.Yes) return null;
-        try {
-            Cursor.Current = Cursors.WaitCursor; object leituras = null;
-#if DESKTOP
-            leituras = j.Pesado.Leituras();
-#endif
-            string f = Laudo.Gerar(j.PastaSaida, codigo.Trim(), j.Testes, j.Hardware, leituras); if (!Silencioso) Process.Start("explorer.exe", "/select,\"" + f + "\""); return f;
-        } catch (Exception x) { if (Silencioso) throw; MessageBox.Show(this, "Não foi possível gerar: " + x.Message, "Enviar para o comprador"); return null; }
-    }
-    public bool Silencioso; public string Codigo { set { codigo = value; } } // usados pelo autoteste
     bool Pronto(Pagina p) {
 #if DESKTOP
         if (p == j.Pesado) return !j.Pesado.Rodando;
@@ -419,7 +408,11 @@ class PagResultado : Pagina {
         PagHardware h = j.Hardware; s.Append("<h1>" + H(h.Modelo == "" ? "Computador" : h.Modelo) + "</h1><p>Série " + H(h.Serie) + " · " + DateTime.Now.ToString("dd/MM/yyyy HH:mm") + "</p><h2>Testes</h2><table>");
         foreach (Pagina p in j.Testes) s.Append("<tr><td>" + H(p.Nome) + "<td>" + H((p.Defeito ? "Defeito marcado manualmente. " : "") + p.Detalhe) + "<td class=" + p.Situacao + ">" + Ui.Nome(p.Situacao));
         s.Append("</table><h2>Hardware</h2><table>"); foreach (Dictionary<string, object> i in h.Itens) { string st = (string)i["status"]; s.Append("<tr><td>" + H(i["nome"]) + "<td>" + H(i["valor"]) + "<small>" + H(i["dica"]) + "</small><td class=" + st + ">" + (st == "ok" ? "OK" : st == "alerta" ? "Atenção" : st == "falha" ? "Problema" : "Info")); }
-        s.Append("</table></html>"); string nome = "bitlap_" + new string(h.Serie.Select(x => char.IsLetterOrDigit(x) || x == '-' ? x : '_').ToArray()) + "_" + DateTime.Now.ToString("yyyyMMdd_HHmmss") + ".html", arq = Path.Combine(pasta, nome);
+        s.Append("</table></html>\n"); object leituras = null;
+#if DESKTOP
+        leituras = j.Pesado.Leituras();
+#endif
+        s.Append(Laudo.Selo(s.ToString(), j.Testes, h, leituras)); string nome = "bitlap_" + new string(h.Serie.Select(x => char.IsLetterOrDigit(x) || x == '-' ? x : '_').ToArray()) + "_" + DateTime.Now.ToString("yyyyMMdd_HHmmss") + ".html", arq = Path.Combine(pasta, nome);
         try { File.WriteAllText(arq, s.ToString(), new UTF8Encoding(true)); } catch (UnauthorizedAccessException) { arq = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), nome); File.WriteAllText(arq, s.ToString(), new UTF8Encoding(true)); }
         return arq;
     }
