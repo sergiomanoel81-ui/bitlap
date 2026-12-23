@@ -4,7 +4,7 @@ Kit portátil para avaliar um notebook com Windows antes de comprar. Não instal
 
 ## Como usar
 
-1. Baixe o **[TesteNotebook.exe](https://github.com/sergiomanoel81-ui/teste-notebook/releases/latest/download/TesteNotebook.exe)**. É um arquivo só, sem instalação.
+1. Baixe o **[TesteNotebook.exe](https://github.com/sergiomanoel81-ui/teste-notebook/releases/latest/download/TesteNotebook.exe)**. É um arquivo só, sem instalação. Se o navegador bloquear, baixe o **[TesteNotebook.zip](https://github.com/sergiomanoel81-ui/teste-notebook/releases/latest/download/TesteNotebook.zip)** e extraia.
 2. Abra e aceite o pedido de administrador. Como o programa não tem assinatura digital, o Windows pode avisar: **Mais informações > Executar assim mesmo**.
 3. Aguarde o diagnóstico. A tela de testes abre no navegador (use Edge ou Chrome).
 4. Faça os testes de cada aba e salve o PDF na aba **Resultado**.
