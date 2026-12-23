@@ -30,16 +30,16 @@ Programas portáteis para avaliar um computador usado com Windows antes de compr
 
 A temperatura do processador não aparece, porque o Windows não a informa sem instalar um driver. O teste para sozinho se a placa de vídeo chegar a 95 °C. Temperatura e consumo funcionam em placas NVIDIA e AMD.
 
-## Quando o vendedor testa e manda o resultado
+## Quando o vendedor testa e manda o resultado (BitLapPC)
 
 1. Ele roda os testes e, em **Resultado**, clica em **Salvar relatório**.
-2. Ele manda o arquivo `.html`, que abre em qualquer navegador e leva resultados e números de série das peças. Nada é enviado sozinho.
-3. No fim do arquivo vai um selo: uma cópia criptografada dos dados. Só o comprador consegue abrir. O leitor do selo para `.html` ainda não está publicado; o `abrir-laudo.ps1` daqui lê só os arquivos `.bitlap` das versões 2.3 e 2.4.
-4. No dia da compra, salve outro relatório no mesmo PC e compare as peças.
+2. O programa salva um `.txt` ao lado dele. Nada é enviado sozinho: ele manda o arquivo para o comprador.
+3. O texto sai embaralhado, com verificadores que acusam edição, e leva resultados, itens de hardware, leituras e números de série das peças.
+4. No fim vai um selo: uma cópia criptografada dos dados, que só o autor deste repositório consegue abrir.
 
-O programa publicado aqui fecha o selo com a chave do autor, e só ele consegue abrir. Para usar a sua, rode `abrir-laudo.ps1 -CriarChave` em uma cópia sua do código e compile.
+O embaralhamento não é criptografia: a regra está no código. E nada impede que alguém com conhecimento recompile o programa e crie um relatório falso, ou rode em outro PC. Por isso, confira pessoalmente antes de pagar.
 
-O selo não impede que alguém com conhecimento recompile o código e crie um relatório falso, nem que rode em outro PC. Por isso, confira pessoalmente antes de pagar.
+No BitLap de notebook, o relatório continua em `.html`, que abre no navegador.
 
 ## Se o Windows bloquear o exe
 

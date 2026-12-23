@@ -45,6 +45,23 @@ static class Laudo {
         using (SHA256 s = SHA256.Create()) d["sha256Visivel"] = Hex(s.ComputeHash(Encoding.UTF8.GetBytes(visivel.Replace("\r\n", "\n"))));
         return "<!--BITLAP-SELO:" + Convert.ToBase64String(Fecha(Encoding.UTF8.GetBytes(new JavaScriptSerializer { MaxJsonLength = int.MaxValue }.Serialize(d)))) + "-->";
     }
+#if DESKTOP
+    // Relatório em texto embaralhado: dificulta a leitura e acusa edição casual. Não é segredo (a regra está aqui); quem protege de verdade é o selo no fim.
+    // Cada linha: número + conteúdo + verificador, invertida e com as letras trocadas; as linhas saem fora de ordem.
+    static char Troca(char c) { return c == ' ' ? '\u00AA' : c >= 33 && c <= 126 ? (char)(33 + ((c - 33) * 37 + 11) % 94) : c >= 0xC0 && c <= 0xFF ? (char)(0xC0 + ((c - 0xC0) * 11 + 5) % 64) : c; }
+    static string Sha(string t) { using (SHA256 s = SHA256.Create()) return Hex(s.ComputeHash(Encoding.UTF8.GetBytes(t))); }
+    public static string Embaralha(IEnumerable<Pagina> testes, PagHardware hw, List<Leitura> leituras) {
+        List<string> l = new List<string>(); Action<object[]> por = delegate(object[] c) { l.Add(string.Join("|", c.Select(x => new string((Convert.ToString(x) ?? "").Select(k => k == '|' ? '/' : char.IsControl(k) ? ' ' : k).ToArray())).ToArray())); };
+        string hash; using (SHA256 s = SHA256.Create()) using (FileStream f = File.OpenRead(Assembly.GetExecutingAssembly().Location)) hash = Hex(s.ComputeHash(f));
+        por(new object[] { "M", "BitLapPC " + Assembly.GetExecutingAssembly().GetName().Version.ToString(3), hash, "gerado " + DateTime.Now.ToString("yyyy-MM-ddTHH:mm:sszzz"), "aberto " + Aberto.ToLocalTime().ToString("yyyy-MM-ddTHH:mm:sszzz"), "ligado ha " + GetTickCount64() / 60000 + " min", "administrador " + Programa.Admin });
+        foreach (Pagina p in testes) por(new object[] { "T", p.Situacao, p.Nome + (p.Defeito ? " (defeito marcado)" : ""), p.Detalhe }); foreach (Dictionary<string, object> i in hw.Itens) por(new object[] { "H", i["status"], i["nome"], i["valor"] });
+        lock (Historico) foreach (string h in Historico) por(new object[] { "E", h }); foreach (KeyValuePair<string, object> k in Pecas()) foreach (string v in (List<string>)k.Value) por(new object[] { "P", k.Key, v });
+        // Leituras: máximos e médias a cada 10 s
+        for (int i = 0; i < leituras.Count; i += 10) { List<Leitura> g = leituras.Skip(i).Take(10).ToList(); por(new object[] { "L", g[0].Et, g.Max(x => x.Temp), Math.Round(g.Average(x => x.Watts)), Math.Round(g.Average(x => x.Clock)), g.Max(x => x.Fan), Math.Round(g.Average(x => x.Uso)), g.Average(x => x.Cpu).ToString("0.0") }); }
+        Random r = new Random(); string[] linhas = l.Select((t, i) => { string c = i.ToString("000") + t; c += Sha(c).Substring(0, 6); return new string(c.Reverse().Select(Troca).ToArray()); }).OrderBy(x => r.Next()).ToArray();
+        string corpo = "BL2 " + l.Count + "\n" + string.Join("\n", linhas) + "\n"; return corpo + "#" + Sha(corpo) + "\n";
+    }
+#endif
     static string Hex(byte[] b) { return BitConverter.ToString(b).Replace("-", "").ToLowerInvariant(); }
     [DllImport("kernel32.dll")] static extern ulong GetTickCount64();
     static byte[] Fecha(byte[] claro) {

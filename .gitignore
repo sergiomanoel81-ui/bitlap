@@ -2,3 +2,5 @@ resultados/
 dist/
 *.bitlap
 chave-privada*
+ler-relatorio.py
+bitlap_*.txt

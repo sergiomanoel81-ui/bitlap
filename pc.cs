@@ -78,6 +78,7 @@ class PagPesado : Pagina {
     LinhaTeste[] Linhas { get { return new[] { vram, ram, placa, junto, janelas }; } }
     public bool Rodando { get { return rodando; } }
     // etapa, °C, W, MHz, ventoinha %, uso %, GHz do processador
+    public List<Leitura> Historia { get { return hist; } }
     public object Leituras() { return hist.Count == 0 ? null : hist.Select(l => new object[] { l.Et, l.Temp, l.Watts, l.Clock, l.Fan, l.Uso, Math.Round(l.Cpu, 2) }).ToArray(); }
 
     public PagPesado() : base("Teste pesado", "Força placa de vídeo, processador, memória e fonte ao mesmo tempo. Avise o vendedor: as ventoinhas vão acelerar.") {

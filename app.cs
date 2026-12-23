@@ -24,7 +24,7 @@ using System.Windows.Forms;
 [assembly: AssemblyTitle("BitLap")]
 #endif
 [assembly: AssemblyProduct("BitLap")]
-[assembly: AssemblyVersion("2.5.0.0")]
+[assembly: AssemblyVersion("2.6.0.0")]
 
 enum Estado { Pendente, Ok, Atencao, Problema }
 
@@ -392,8 +392,8 @@ class PagResultado : Pagina {
         Button b = Ui.Botao("Salvar relatório", true); b.Click += delegate {
             string[] falta = j.Testes.Where(p => p.Situacao == Estado.Pendente || !Pronto(p)).Select(p => p.Nome).ToArray();
             if (falta.Length > 0 && MessageBox.Show(this, "Ainda não terminou: " + string.Join(", ", falta) + ".\n\nSalvar o relatório assim mesmo?", "Relatório", MessageBoxButtons.YesNo) != DialogResult.Yes) return;
-            try { Cursor.Current = Cursors.WaitCursor; string f = Salvar(j.PastaSaida); Process.Start("explorer.exe", "\"" + f + "\""); } catch (Exception x) { MessageBox.Show(this, "Não foi possível salvar: " + x.Message, "Relatório"); } }; c.Controls.Add(b);
-        c.Controls.Add(Ui.Rotulo("O arquivo .html fica ao lado do programa e abre no navegador. Mande o próprio arquivo: PDF ou print perdem o selo. Nada é enviado sozinho.\nContém os resultados, os números de série das peças e um selo criptografado que acusa qualquer alteração.", 10, false, Ui.Sub));
+            try { Cursor.Current = Cursors.WaitCursor; string f = Salvar(j.PastaSaida); Process.Start("explorer.exe", (Programa.Desktop ? "/select," : "") + "\"" + f + "\""); } catch (Exception x) { MessageBox.Show(this, "Não foi possível salvar: " + x.Message, "Relatório"); } }; c.Controls.Add(b);
+        c.Controls.Add(Ui.Rotulo(Programa.Desktop ? "Salva um arquivo .txt ao lado do programa, codificado para o comprador. Mande o próprio arquivo, sem abrir e salvar por cima. Nada é enviado sozinho.\nVai dentro: os resultados desta tela, os itens da aba Hardware, as leituras dos testes e os números de série das peças. Não vão arquivos, senhas nem contas." : "O arquivo .html fica ao lado do programa e abre no navegador. Mande o próprio arquivo: PDF ou print perdem o selo. Nada é enviado sozinho.\nContém os resultados, os números de série das peças e um selo criptografado que acusa qualquer alteração.", 10, false, Ui.Sub));
         c.ResumeLayout();
     }
     bool Pronto(Pagina p) {
@@ -403,19 +403,24 @@ class PagResultado : Pagina {
         return p != j.Hardware || j.Hardware.Terminou;
     }
     static string H(object o) { return WebUtility.HtmlEncode(Convert.ToString(o)); }
+    static string Grava(string pasta, string nome, string texto) {
+        string arq = Path.Combine(pasta, nome); try { File.WriteAllText(arq, texto, new UTF8Encoding(true)); } catch (UnauthorizedAccessException) { arq = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), nome); File.WriteAllText(arq, texto, new UTF8Encoding(true)); }
+        return arq;
+    }
+#if DESKTOP
+    public string Salvar(string pasta) {
+        string t = Laudo.Embaralha(j.Testes, j.Hardware, j.Pesado.Historia); return Grava(pasta, "bitlap_" + DateTime.Now.ToString("yyyyMMdd_HHmmss") + ".txt", t + Laudo.Selo(t, j.Testes, j.Hardware, j.Pesado.Leituras()));
+    }
+#else
     public string Salvar(string pasta) {
         StringBuilder s = new StringBuilder("<!DOCTYPE html><html lang=\"pt-BR\"><meta charset=\"utf-8\"><title>BitLap</title><style>body{font:14px Segoe UI,sans-serif;max-width:900px;margin:24px auto;color:#17212b}table{width:100%;border-collapse:collapse}td{border-top:1px solid #d5dce3;padding:6px;vertical-align:top}td:first-child{width:28%}td:last-child{width:90px;font-weight:600}small{display:block;color:#5a6875}.Ok,.ok{color:#1b7f3b}.Atencao,.alerta{color:#9a6200}.Problema,.falha{color:#c02626}</style>");
         PagHardware h = j.Hardware; s.Append("<h1>" + H(h.Modelo == "" ? "Computador" : h.Modelo) + "</h1><p>Série " + H(h.Serie) + " · " + DateTime.Now.ToString("dd/MM/yyyy HH:mm") + "</p><h2>Testes</h2><table>");
         foreach (Pagina p in j.Testes) s.Append("<tr><td>" + H(p.Nome) + "<td>" + H((p.Defeito ? "Defeito marcado manualmente. " : "") + p.Detalhe) + "<td class=" + p.Situacao + ">" + Ui.Nome(p.Situacao));
         s.Append("</table><h2>Hardware</h2><table>"); foreach (Dictionary<string, object> i in h.Itens) { string st = (string)i["status"]; s.Append("<tr><td>" + H(i["nome"]) + "<td>" + H(i["valor"]) + "<small>" + H(i["dica"]) + "</small><td class=" + st + ">" + (st == "ok" ? "OK" : st == "alerta" ? "Atenção" : st == "falha" ? "Problema" : "Info")); }
-        s.Append("</table></html>\n"); object leituras = null;
-#if DESKTOP
-        leituras = j.Pesado.Leituras();
-#endif
-        s.Append(Laudo.Selo(s.ToString(), j.Testes, h, leituras)); string nome = "bitlap_" + new string(h.Serie.Select(x => char.IsLetterOrDigit(x) || x == '-' ? x : '_').ToArray()) + "_" + DateTime.Now.ToString("yyyyMMdd_HHmmss") + ".html", arq = Path.Combine(pasta, nome);
-        try { File.WriteAllText(arq, s.ToString(), new UTF8Encoding(true)); } catch (UnauthorizedAccessException) { arq = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), nome); File.WriteAllText(arq, s.ToString(), new UTF8Encoding(true)); }
-        return arq;
+        s.Append("</table></html>\n"); s.Append(Laudo.Selo(s.ToString(), j.Testes, h, null));
+        return Grava(pasta, "bitlap_" + new string(h.Serie.Select(x => char.IsLetterOrDigit(x) || x == '-' ? x : '_').ToArray()) + "_" + DateTime.Now.ToString("yyyyMMdd_HHmmss") + ".html", s.ToString());
     }
+#endif
 }
 
 // ---------- Janela ----------
