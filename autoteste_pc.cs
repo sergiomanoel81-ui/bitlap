@@ -37,7 +37,7 @@ static class Autoteste {
                 if (seg == 25) foto("2-pesado-3d"); if (seg == 36) { foto("3-pesado-junto"); string d = Path.Combine(dir, "bitlap_em_andamento.txt"); log.WriteLine("diário: " + (File.Exists(d) ? File.ReadAllLines(d).Last() : "NÃO EXISTE")); }
                 if (!j.Pesado.Rodando) { foto("4-pesado-fim"); log.WriteLine("diário apagado: " + !File.Exists(Path.Combine(dir, "bitlap_em_andamento.txt"))); passo = 2; } else if (seg > 150) { log.WriteLine("ERRO: teste pesado não terminou"); passo = 2; }
             } else if (passo >= 2 && passo < j.Paginas.Count) { j.Abrir(j.Paginas[passo]); Application.DoEvents(); Thread.Sleep(300); foto((passo + 3) + "-" + new string(j.Atual.Nome.Where(char.IsLetter).ToArray())); passo++; }
-            else if (passo >= j.Paginas.Count && (j.Hardware.Terminou || seg > 200)) { t.Stop(); foreach (Pagina q in j.Testes) log.WriteLine(q.Nome + ": " + q.Situacao + " | " + q.Detalhe); j.Abrir(j.Hardware); Application.DoEvents(); foto("90-hardware"); log.WriteLine("relatorio: " + ((PagResultado)j.Paginas.Last()).Salvar(dir)); log.Dispose(); j.Close(); }
+            else if (passo >= j.Paginas.Count && (j.Hardware.Terminou || seg > 200)) { t.Stop(); foreach (Pagina q in j.Testes) log.WriteLine(q.Nome + ": " + q.Situacao + " | " + q.Detalhe); j.Abrir(j.Hardware); Application.DoEvents(); foto("90-hardware"); PagResultado pr = (PagResultado)j.Paginas.Last(); pr.Silencioso = true; pr.Codigo = "TESTE-1"; log.WriteLine("laudo: " + pr.Exportar()); j.Abrir(pr); Application.DoEvents(); foto("91-resultado"); log.WriteLine("relatorio: " + ((PagResultado)j.Paginas.Last()).Salvar(dir)); log.Dispose(); j.Close(); }
         };
         j.Shown += delegate { t.Start(); };
     }

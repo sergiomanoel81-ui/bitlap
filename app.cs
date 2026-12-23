@@ -24,7 +24,7 @@ using System.Windows.Forms;
 [assembly: AssemblyTitle("BitLap")]
 #endif
 [assembly: AssemblyProduct("BitLap")]
-[assembly: AssemblyVersion("2.2.0.0")]
+[assembly: AssemblyVersion("2.3.0.0")]
 
 enum Estado { Pendente, Ok, Atencao, Problema }
 
@@ -384,13 +384,34 @@ class PagChecklist : Pagina {
 }
 
 class PagResultado : Pagina {
-    readonly Janela j; readonly FlowLayoutPanel c = Ui.Coluna();
+    readonly Janela j; readonly FlowLayoutPanel c = Ui.Coluna(); string codigo = "";
     public PagResultado(Janela dona) : base("Resultado", "Resumo de tudo. O que não está verde merece conversa com o vendedor.") { j = dona; PodeMarcar = false; Controls.Add(c); }
     public override void Entrar() {
         c.SuspendLayout(); foreach (Control x in c.Controls.Cast<Control>().ToArray()) x.Dispose(); c.Controls.Clear();
         foreach (Pagina p in j.Testes) c.Controls.Add(new Label { AutoSize = true, MaximumSize = new Size(Math.Max(300, Width - Ui.S(40)), 0), Font = Ui.F(11, false), ForeColor = Ui.Cor(p.Situacao), Margin = new Padding(0, 0, 0, Ui.S(9)), Text = Ui.Nome(p.Situacao).ToUpper() + "   " + p.Nome + (p.Defeito ? ": defeito marcado por você" : "") + (p.Detalhe != "" ? "\n" + p.Detalhe : "") });
         Button b = Ui.Botao("Salvar relatório", true); b.Click += delegate { try { string f = Salvar(j.PastaSaida); Process.Start("explorer.exe", "\"" + f + "\""); } catch (Exception x) { MessageBox.Show(this, "Não foi possível salvar: " + x.Message, "Relatório"); } }; c.Controls.Add(b);
-        c.Controls.Add(Ui.Rotulo("O arquivo fica ao lado do programa e abre no navegador, onde Ctrl+P salva em PDF. Contém o número de série.", 10, false, Ui.Sub)); c.ResumeLayout();
+        c.Controls.Add(Ui.Rotulo("O arquivo fica ao lado do programa e abre no navegador, onde Ctrl+P salva em PDF. Contém o número de série.", 10, false, Ui.Sub));
+        c.Controls.Add(Ui.Rotulo("\nEnviar para o comprador", 14, true, Ui.Texto)); FlowLayoutPanel l = Ui.Barra(); TextBox t = new TextBox { Text = codigo, Width = Ui.S(180), MaxLength = 40, Font = Ui.F(12, false), Margin = new Padding(0, Ui.S(4), Ui.S(12), 0) }; t.TextChanged += delegate { codigo = t.Text; };
+        Button g = Ui.Botao("Gerar arquivo criptografado", true); g.Click += delegate { Exportar(); }; Label r = Ui.Rotulo("Código que o comprador passou:", 11, false, Ui.Texto); r.Margin = new Padding(0, Ui.S(8), Ui.S(8), 0); l.Controls.AddRange(new Control[] { r, t, g }); c.Controls.Add(l);
+        c.Controls.Add(Ui.Rotulo("Só o comprador consegue abrir, e qualquer alteração no arquivo é acusada. Nada é enviado sozinho: mande o arquivo .bitlap por WhatsApp (como documento) ou e-mail.\nVai dentro: os resultados acima, as leituras dos testes e os números de série das peças e do monitor. Não vão arquivos, senhas, contas nem o nome do computador.", 10, false, Ui.Sub)); c.ResumeLayout();
+    }
+    public string Exportar() {
+        string[] falta = j.Testes.Where(p => p.Situacao == Estado.Pendente || !Pronto(p)).Select(p => p.Nome).ToArray();
+        if (falta.Length > 0 && !Silencioso && MessageBox.Show(this, "Ainda não terminou: " + string.Join(", ", falta) + ".\n\nGerar o arquivo assim mesmo?", "Enviar para o comprador", MessageBoxButtons.YesNo) != DialogResult.Yes) return null;
+        try {
+            Cursor.Current = Cursors.WaitCursor; object leituras = null;
+#if DESKTOP
+            leituras = j.Pesado.Leituras();
+#endif
+            string f = Laudo.Gerar(j.PastaSaida, codigo.Trim(), j.Testes, j.Hardware, leituras); if (!Silencioso) Process.Start("explorer.exe", "/select,\"" + f + "\""); return f;
+        } catch (Exception x) { if (Silencioso) throw; MessageBox.Show(this, "Não foi possível gerar: " + x.Message, "Enviar para o comprador"); return null; }
+    }
+    public bool Silencioso; public string Codigo { set { codigo = value; } } // usados pelo autoteste
+    bool Pronto(Pagina p) {
+#if DESKTOP
+        if (p == j.Pesado) return !j.Pesado.Rodando;
+#endif
+        return p != j.Hardware || j.Hardware.Terminou;
     }
     static string H(object o) { return WebUtility.HtmlEncode(Convert.ToString(o)); }
     public string Salvar(string pasta) {
@@ -475,11 +496,13 @@ static class Programa {
 #else
     public static readonly bool Desktop = false;
 #endif
+    public static bool Admin;
     [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
     [STAThread] static void Main(string[] args) {
         SetProcessDPIAware(); Application.EnableVisualStyles(); Application.SetCompatibleTextRenderingDefault(false);
         string exe = Assembly.GetExecutingAssembly().Location, extras = string.Join(" ", args.Where(a => a != "--sem-admin").ToArray());
-        if (!args.Contains("--sem-admin") && !new WindowsPrincipal(WindowsIdentity.GetCurrent()).IsInRole(WindowsBuiltInRole.Administrator)) {
+        Admin = new WindowsPrincipal(WindowsIdentity.GetCurrent()).IsInRole(WindowsBuiltInRole.Administrator);
+        if (!args.Contains("--sem-admin") && !Admin) {
             try { Process.Start(new ProcessStartInfo(exe, extras) { UseShellExecute = true, Verb = "runas" }); return; } catch (Win32Exception) { } // recusou: segue com leitura limitada
         }
         using (Graphics g = Graphics.FromHwnd(IntPtr.Zero)) Ui.Escala = g.DpiX / 96f;

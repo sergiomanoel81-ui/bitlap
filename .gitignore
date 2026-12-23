@@ -1,2 +1,4 @@
 resultados/
 dist/
+*.bitlap
+chave-privada*

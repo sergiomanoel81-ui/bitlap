@@ -5,7 +5,7 @@ $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
 $r = $PSScriptRoot
 [void](New-Item -ItemType Directory -Force "$r\dist")
 $comum = '/nologo', '/target:winexe', '/optimize', '/codepage:65001', '/r:System.Management.dll', '/r:System.Web.Extensions.dll', "/resource:$r\coleta.ps1,coleta.ps1"
-$fontes = "$r\app.cs", "$r\midia.cs" # no csc, o /out precisa vir antes dos fontes
+$fontes = "$r\app.cs", "$r\midia.cs", "$r\laudo.cs" # no csc, o /out precisa vir antes dos fontes
 $pc = $fontes + "$r\motor.cs", "$r\pc.cs"
 if ($Autoteste) {
     & $csc $comum '/define:AUTOTESTE' "/out:$r\dist\Autoteste.exe" $fontes "$r\autoteste.cs"; if ($LASTEXITCODE) { throw 'Falha ao compilar.' }

@@ -77,6 +77,8 @@ class PagPesado : Pagina {
     volatile bool cancela, rodando, medindo; volatile string etapa = "", motivo = ""; Stopwatch relTotal; double totalSeg; string diario; public string PastaSaida = ""; public int[] Tempos; volatile Carga3D carga; double clockBase;
     LinhaTeste[] Linhas { get { return new[] { vram, ram, placa, junto, janelas }; } }
     public bool Rodando { get { return rodando; } }
+    // etapa, °C, W, MHz, ventoinha %, uso %, GHz do processador
+    public object Leituras() { return hist.Count == 0 ? null : hist.Select(l => new object[] { l.Et, l.Temp, l.Watts, l.Clock, l.Fan, l.Uso, Math.Round(l.Cpu, 2) }).ToArray(); }
 
     public PagPesado() : base("Teste pesado", "Força placa de vídeo, processador, memória e fonte ao mesmo tempo. Avise o vendedor: as ventoinhas vão acelerar.") {
         FlowLayoutPanel topo = new FlowLayoutPanel { Dock = DockStyle.Top, Height = Ui.S(104), FlowDirection = FlowDirection.TopDown, WrapContents = false }, b = Ui.Barra(); b.Controls.AddRange(new Control[] { completo, rapido, para }); topo.Controls.AddRange(new Control[] { b, fase, barra }); para.Enabled = false;
@@ -93,7 +95,7 @@ class PagPesado : Pagina {
         foreach (string a in new[] { Arquivo(), Path.Combine(Path.GetTempPath(), "bitlap_em_andamento.txt") }) try {
             if (!File.Exists(a)) continue; string[] l = File.ReadAllLines(a); if (l.Length < 2 || l[0] != Environment.MachineName) continue;
             string[] u = l.Last(x => x.Split(';').Length >= 4).Split(';'); string t = "O último teste parou de repente em \"" + u[1] + "\", às " + u[0] + ", com a placa a " + u[2] + " °C e " + u[3] + " W.";
-            junto.Poe(Estado.Problema, t + " Se ninguém fechou o programa, o PC desligou ou travou"); fase.Text = "O teste anterior não terminou: suspeite da fonte, da temperatura ou da placa."; fase.ForeColor = Ui.Vermelho; Define(Estado.Problema, t + " Provável desligamento ou travamento."); return;
+            junto.Poe(Estado.Problema, t + " Se ninguém fechou o programa, o PC desligou ou travou"); fase.Text = "O teste anterior não terminou: suspeite da fonte, da temperatura ou da placa."; fase.ForeColor = Ui.Vermelho; Define(Estado.Problema, t + " Provável desligamento ou travamento."); Laudo.Registra("QUEDA ANTERIOR: " + t); return;
         } catch (Exception) { }
     }
     void Anota(string linha, bool novo) {
@@ -101,7 +103,7 @@ class PagPesado : Pagina {
         catch (Exception) { if (novo) { diario = Path.Combine(Path.GetTempPath(), "bitlap_em_andamento.txt"); try { File.WriteAllText(diario, linha + "\r\n"); } catch (Exception) { } } }
     }
     public void Iniciar(int[] tempos) {
-        if (rodando) return; Tempos = tempos; rodando = true; cancela = false; motivo = ""; foreach (LinhaTeste l in Linhas) l.Poe(Estado.Pendente, ""); hist.Clear(); rapido.Enabled = completo.Enabled = false; para.Enabled = true; fase.ForeColor = Ui.Azul;
+        if (rodando) return; Laudo.Registra("teste pesado iniciado (" + tempos.Sum() + " s)"); Tempos = tempos; rodando = true; cancela = false; motivo = ""; foreach (LinhaTeste l in Linhas) l.Poe(Estado.Pendente, ""); hist.Clear(); rapido.Enabled = completo.Enabled = false; para.Enabled = true; fase.ForeColor = Ui.Azul;
         totalSeg = tempos.Sum(); relTotal = Stopwatch.StartNew(); diario = Arquivo(); Anota(Environment.MachineName, true); SetThreadExecutionState(0x80000003); relogio.Start(); Define(Estado.Atencao, "em andamento");
         foreach (Control c in tela.Controls.Cast<Control>().ToArray()) c.Dispose(); PainelGl gl = new PainelGl(); tela.Controls.Add(gl); IntPtr h = gl.Handle;
         new Thread(delegate() { Sequencia(h); }) { IsBackground = true }.Start();
@@ -153,7 +155,7 @@ class PagPesado : Pagina {
         if (medindo) return; medindo = true;
         new Thread(delegate() {
             try {
-                Leitura l = Sensores.Ler(); l.Cpu = Cpu(); agora = l; if (l.Temp >= 95 && !cancela) { motivo = "parei por segurança: a placa chegou a " + Math.Round(l.Temp) + " °C"; cancela = true; Poe(placa, Estado.Problema, motivo); }
+                Leitura l = Sensores.Ler(); l.Cpu = Cpu(); l.Et = etapa.Length > 0 ? etapa.Substring(0, 1) : ""; agora = l; if (l.Temp >= 95 && !cancela) { motivo = "parei por segurança: a placa chegou a " + Math.Round(l.Temp) + " °C"; cancela = true; Poe(placa, Estado.Problema, motivo); }
                 NaTela(delegate { if (!rodando) return; hist.Add(l); Anota(DateTime.Now.ToString("HH:mm:ss") + ";" + etapa + ";" + Math.Round(l.Temp) + ";" + Math.Round(l.Watts), false); graf.Invalidate(); });
             } finally { medindo = false; }
         }) { IsBackground = true }.Start();
@@ -168,7 +170,7 @@ class PagPesado : Pagina {
     void Terminou() {
         rodando = false; relogio.Stop(); SetThreadExecutionState(0x80000000); Apaga(); rapido.Enabled = completo.Enabled = true; para.Enabled = false; barra.Value = cancela ? 0 : 1000;
         bool ruim = Linhas.Any(l => l.Est == Estado.Problema), tudo = Linhas.All(l => l.Est == Estado.Ok); fase.Text = motivo != "" ? "Teste interrompido: " + motivo : ruim ? "Terminou, com problema" : tudo ? "Terminou: aguentou tudo" : "Terminou, com pontos de atenção"; fase.ForeColor = ruim ? Ui.Vermelho : tudo ? Ui.Verde : Ui.Amarelo;
-        Define(ruim ? Estado.Problema : tudo ? Estado.Ok : Estado.Atencao, (motivo != "" ? "interrompido: " + motivo + "; " : "") + string.Join("; ", Linhas.Select(l => l.Text.Substring(3) + (l.Info == "" ? ": não testado" : "")).ToArray())); graf.Invalidate();
+        Define(ruim ? Estado.Problema : tudo ? Estado.Ok : Estado.Atencao, (motivo != "" ? "interrompido: " + motivo + "; " : "") + string.Join("; ", Linhas.Select(l => l.Text.Substring(3) + (l.Info == "" ? ": não testado" : "")).ToArray())); graf.Invalidate(); Laudo.Registra("teste pesado terminou em " + Math.Round(relTotal.Elapsed.TotalSeconds) + " s: " + Situacao + " | " + Detalhe);
     }
     public override void Fechar() { cancela = true; if (rodando) { rodando = false; relogio.Stop(); Carga3D c = carga; if (c != null) c.Parar(); Apaga(); } }
     void Pinta(object s, PaintEventArgs e) {

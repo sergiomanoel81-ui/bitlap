@@ -170,7 +170,8 @@ Invoke-Teste 'Sistema' 'Histórico de falhas' {
     $kp = Get-Eventos @{ LogName = 'System'; ProviderName = 'Microsoft-Windows-Kernel-Power'; Id = 41; StartTime = $desde }
     Add-Item2 'Sistema' 'Erros de hardware (90 dias)' $whea $(if ($whea) { 'alerta' } else { 'ok' })
     Add-Item2 'Sistema' 'Telas azuis (90 dias)' $bsod $(if ($bsod) { 'alerta' } else { 'ok' })
-    Add-Item2 'Sistema' 'Desligamentos inesperados (90 dias)' $kp $(if ($kp -gt 2) { 'alerta' } else { 'ok' }) 'Se o Windows foi reinstalado há pouco, o histórico foi apagado e zero não prova nada.'
+    $ult = if ($kp) { ', último em ' + (Get-WinEvent -FilterHashtable @{ LogName = 'System'; ProviderName = 'Microsoft-Windows-Kernel-Power'; Id = 41; StartTime = $desde } -MaxEvents 1).TimeCreated.ToString('dd/MM/yyyy HH:mm') } else { '' }
+    Add-Item2 'Sistema' 'Desligamentos inesperados (90 dias)' "$kp$ult" $(if ($kp -gt 2) { 'alerta' } else { 'ok' }) 'Se o Windows foi reinstalado há pouco, o histórico foi apagado e zero não prova nada.'
     if ($Desktop) {
         $vid = @(Get-WinEvent -LogName System -FilterXPath "*[System[((Provider[@Name='Display'] and EventID=4101) or (Provider[@Name='nvlddmkm'] and (Level=1 or Level=2))) and TimeCreated[@SystemTime>='$($desde.ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ss.000Z'))']]]" -ErrorAction SilentlyContinue).Count
         Add-Item2 'Sistema' 'Travamentos do vídeo (90 dias)' $vid $(if ($vid) { 'alerta' } else { 'ok' }) 'O driver de vídeo parou de responder. Vários seguidos sugerem defeito na placa ou na fonte.'

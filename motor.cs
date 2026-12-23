@@ -9,7 +9,7 @@ using System.Text;
 using System.Threading;
 
 class Leitura {
-    public double Temp = -1, Fan = -1, Watts = -1, Clock = -1, Uso = -1, Cpu = -1; // -1 = a placa não informou
+    public string Et = ""; public double Temp = -1, Fan = -1, Watts = -1, Clock = -1, Uso = -1, Cpu = -1; // -1 = a placa não informou
     public int Pcie = -1; public ulong Limites;
 }
 
@@ -22,6 +22,7 @@ static class Sensores {
     [DllImport("nvml.dll")] static extern int nvmlDeviceGetCount_v2(out uint n);
     [DllImport("nvml.dll")] static extern int nvmlDeviceGetHandleByIndex_v2(uint i, out IntPtr d);
     [DllImport("nvml.dll", CharSet = CharSet.Ansi)] static extern int nvmlDeviceGetName(IntPtr d, StringBuilder s, uint n);
+    [DllImport("nvml.dll", CharSet = CharSet.Ansi)] static extern int nvmlDeviceGetUUID(IntPtr d, StringBuilder s, uint n);
     [DllImport("nvml.dll", CharSet = CharSet.Ansi)] static extern int nvmlDeviceGetVbiosVersion(IntPtr d, StringBuilder s, uint n);
     [DllImport("nvml.dll", CharSet = CharSet.Ansi)] static extern int nvmlSystemGetDriverVersion(StringBuilder s, uint n);
     [DllImport("nvml.dll")] static extern int nvmlDeviceGetMemoryInfo(IntPtr d, out Mem m);
@@ -47,7 +48,7 @@ static class Sensores {
 
     static IntPtr nv, adl; static int adlIdx = -1; static bool aberto; static readonly object trava = new object();
     public static bool Nvidia { get { return nv != IntPtr.Zero; } }
-    public static string Nome = "", Vbios = "", Driver = ""; public static ulong MemTotal, MemLivre; public static uint Nucleos, PciId, PciSub, LargMax, GerMax; public static double Limite = -1;
+    public static string Nome = "", Uuid = "", Vbios = "", Driver = ""; public static ulong MemTotal, MemLivre; public static uint Nucleos, PciId, PciSub, LargMax, GerMax; public static double Limite = -1;
 
     public static void Abrir() {
         lock (trava) {
@@ -60,6 +61,7 @@ static class Sensores {
     static void AbrirNv() {
         uint n, v; IntPtr d; if (nvmlInit_v2() != 0 || nvmlDeviceGetCount_v2(out n) != 0 || n == 0 || nvmlDeviceGetHandleByIndex_v2(0, out d) != 0) return;
         nv = d; StringBuilder s = new StringBuilder(96); if (nvmlDeviceGetName(d, s, 96) == 0) Nome = s.ToString();
+        s = new StringBuilder(96); if (nvmlDeviceGetUUID(d, s, 96) == 0) Uuid = s.ToString();
         s = new StringBuilder(96); if (nvmlDeviceGetVbiosVersion(d, s, 96) == 0) Vbios = s.ToString();
         s = new StringBuilder(96); if (nvmlSystemGetDriverVersion(s, 96) == 0) Driver = s.ToString();
         Pci p; if (nvmlDeviceGetPciInfo_v3(d, out p) == 0) { PciId = p.Id; PciSub = p.Sub; }
